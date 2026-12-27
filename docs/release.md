@@ -1,18 +1,17 @@
-## FlowMerge 1.2.0 for Windows x64
+## FlowMerge 1.3.0 for Windows x64
 
-**[Download the MSI installer](https://github.com/feds1337/FlowMerge/releases/download/v1.2.0/FlowMerge-Setup-x64.msi)** for Windows 10 and 11 x64. Close FlowMerge before installing. Open it from Start after setup.
+**[Download the Windows installer](https://github.com/feds1337/FlowMerge/releases/download/v1.3.0/FlowMerge-Setup-x64.msi)** · [User guide](https://github.com/feds1337/FlowMerge/blob/v1.3.0/docs/guide.md)
 
-### What changed
+### Startup and tray controls
 
-- Install, repair or uninstall FlowMerge through Windows. The installer includes a Start menu entry and an optional desktop shortcut.
-- Inspect network activity over 15, 30 or 60 seconds. Hover over a point to read both rates.
-- See each adapter’s traffic share and hide IP addresses and the WireGuard endpoint before sharing a screenshot.
-- Switch between English and Russian directly on the dashboard. The app remembers your language and privacy preferences.
+Open **Settings** from the dashboard, the tray menu or with **Ctrl+,**. Start with Windows is off by default. If enabled, FlowMerge opens in read-only mode at sign-in. It can start in the tray without opening a window. Select **Enable controls** to request administrator access before changing network settings.
 
-### Upgrading from 1.1
+- Close the window to the tray without interrupting active connections. Choose **Quit** from the tray menu to exit.
+- Control address masking, daily update checks and update notifications independently.
+- Keep the selected chart interval across launches. The outer window now has rounded corners, including when a dialog is open.
 
-To get Start menu integration, use the MSI. To keep your existing launcher, open **Updates** and choose **Download and install**. Your WireGuard profile stays with your Windows account. WireGuard for Windows is still a separate prerequisite for VPN mode.
+### Verify the download
 
-The standalone EXE, manifest and signature support in-app updates. The MSI and EXE do not carry an Authenticode signature. Check either download against **SHA256SUMS.txt**.
+The MSI, dashboard and network worker have timestamped, self-signed Authenticode signatures. Windows may still warn about an unknown publisher. Check the download against **SHA256SUMS.txt**. The [verification guide](https://github.com/feds1337/FlowMerge/blob/v1.3.0/docs/guide.md#verify-the-signature) includes the certificate fingerprint.
 
-[User guide](https://github.com/feds1337/FlowMerge/blob/v1.2.0/docs/guide.md) · [Changes since 1.1](https://github.com/feds1337/FlowMerge/compare/v1.1.0...v1.2.0) · [MIT license](https://github.com/feds1337/FlowMerge/blob/v1.2.0/LICENSE)
+Close FlowMerge before installing the MSI. In-app updates still use the signed manifest and standalone EXE. Neither installation nor sign-in activates a VPN or load balancing.

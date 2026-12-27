@@ -26,12 +26,18 @@ The script checks the pinned public key, runs tests and builds the EXE and MSI. 
 | `flowmerge.sig` | Ed25519 signature over the exact manifest bytes |
 | `SHA256SUMS.txt` | Download checksums for the EXE and MSI |
 
-The signed manifest covers the EXE only. It does not sign the MSI or provide Windows Authenticode signing. Keep the asset names and case unchanged. The launcher checks signatures and file integrity again before running a saved update.
+The Ed25519 manifest covers the signed EXE. Authenticode covers the worker, dashboard and installer separately. Keep the asset names and case unchanged. The launcher checks signatures and file integrity again before running a saved update.
+
+## Windows signing
+
+Install the Windows SDK and use its x64 SignTool. Provide a code signing certificate from the current user’s Personal store. Set `$thumbprint` to its Windows certificate thumbprint and `$tool` to the path of SignTool. No private key or password belongs in the source tree.
+
+The release script signs the worker before embedding it in the dashboard, signs the dashboard before packaging and signs the MSI before computing release hashes. It requests SHA-256 timestamps from DigiCert. For this project's self-signed builds, add `-AllowSelfSigned` explicitly, disclose the trust limitation and verify the signatures with the pinned project certificate. This does not modify Windows trust. Use a publicly trusted certificate for verified publisher identity.
 
 ## Publish
 
 ```powershell
-.\scripts\release.ps1 -Publish
+.\scripts\release.ps1 -Publish -CertificateThumbprint $thumbprint -SignTool $tool
 ```
 
 This command rebuilds the artifacts from a clean checkout whose commit matches GitHub’s `main`. It publishes a stable release and compares the sizes and digests of all five assets against that build. Do not mix artifacts from different runs. If a version already exists, inspect the release and publish a higher version for corrections.

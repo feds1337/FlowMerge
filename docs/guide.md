@@ -8,11 +8,42 @@ Download [FlowMerge-Setup-x64.msi](https://github.com/feds1337/FlowMerge/release
 Get-FileHash .\FlowMerge-Setup-x64.msi -Algorithm SHA256
 ```
 
-Close any running copy of FlowMerge. Run the MSI, optionally select **Add a desktop shortcut**, and select **Install**. The installer places the application under `%ProgramFiles%\FlowMerge` and adds a Start menu entry. It leaves existing network settings and profiles alone. The package has no Windows Authenticode signature.
+Close any running copy of FlowMerge. Run the MSI, optionally select **Add a desktop shortcut**, and select **Install**. The installer places the application under `%ProgramFiles%\FlowMerge` and adds a Start menu entry. It leaves existing network settings and profiles alone.
 
 Already using a standalone copy? Exit the old copy, install the MSI and launch from Start under the same Windows account. Your saved profile stays in place. The MSI leaves standalone copies in their original locations. Use the Start menu shortcut from now on.
 
 Administrator access is required to manage routes and services. **Minimize** keeps the program running in the system tray. Select its tray icon to restore the window. **Close** asks before disconnecting an active mode and exiting.
+
+## Startup and tray settings
+
+Open **Settings** in the title bar, right-click the tray icon and select **Settings**, or press **Ctrl+,**. Changes apply immediately for your Windows account. Press **Esc** to close the panel.
+
+| Option | Behavior |
+| --- | --- |
+| Start with Windows | Off by default. Adds a per-user Windows startup entry for monitoring only. Turn it off here to remove that entry. |
+| Start in the system tray | Available when startup is enabled. Click the tray icon to open the dashboard. |
+| Close to tray | Keeps your current connections running when you close the window. Choose **Quit** in the tray menu to stop and exit. |
+| Hide network addresses | Masks the addresses and VPN endpoint displayed in the dashboard. The toolbar shortcut controls the same preference. |
+| Check for updates daily | Controls the same daily check as the checkbox under **Updates**. Installation always requires your choice. |
+| Update notifications | Shows a tray notification for an available update. Network warnings remain enabled. |
+
+A sign-in session shows adapter activity without changing routes or checking VPN status. Select **Enable controls** and approve the Windows administrator prompt to open the full dashboard, then choose a network mode. The chart remembers its 15, 30 or 60 second window.
+
+If startup is enabled but Windows has disabled the entry, check **Settings → Apps → Startup** in Windows. Before moving a standalone executable, turn off its startup entry. Enable startup again from the new location.
+
+## Verify the signature
+
+The 1.3.0 installer, application and worker have SHA-256 Authenticode signatures with DigiCert timestamps. The project uses a self-signed certificate. Windows does not automatically trust this publisher, and SmartScreen can still show a warning. The timestamp confirms when the file was signed. It does not certify the publisher's identity.
+
+Use PowerShell 7 in the download directory to inspect the public certificate.
+
+```powershell
+$signature = Get-AuthenticodeSignature .\FlowMerge-Setup-x64.msi
+$signature.SignerCertificate.GetCertHashString('SHA256')
+$signature.TimeStamperCertificate.Subject
+```
+
+The expected **certificate** SHA-256 fingerprint for 1.3.0 is `3780C4EF2FBA165CD868E566EE3C3FDDF805256FE583FF5D7D621C3895E47DFA`. Also compare the **file** checksum with the matching release. Do not install the project certificate as a trusted root or disable Windows security checks.
 
 ## Combine two connections
 
@@ -84,6 +115,6 @@ Windows lists the version installed by the MSI. An in-app update can make the da
 
 ## Repair or uninstall
 
-Turn off active modes and quit from the tray. Run the MSI again to repair the installation, or select **FlowMerge** under **Settings → Apps** to uninstall. The uninstaller leaves WireGuard, net-merge, your personal profile and separately downloaded updates in place. Remove standalone copies separately if you no longer need them.
+Turn off active modes and quit from the tray. Run the MSI again to repair the installation, or select **FlowMerge** under **Settings → Apps** to uninstall. The MSI tries to remove the current user’s matching startup entry on uninstall. The uninstaller leaves WireGuard, net-merge, your personal profile and separately downloaded updates in place. Remove standalone copies separately if you no longer need them.
 
 To discard your saved profile, delete only `%LOCALAPPDATA%\FlowMerge\profile.bin` after disconnecting. Keep a backup if you will need it later. Other cleanup is optional. Check that no FlowMerge copies use the worker or update folders before removing them.
