@@ -1,48 +1,54 @@
-# FlowMerge — убийца net-merge?
+# FlowMerge
 
-Подключите компьютер к интернету по кабелю и через точку доступа на телефоне. Нажмите **«Объединить сети»**, чтобы распределить параллельные загрузки между двумя линиями. Хотите направить весь трафик через VPN? Переключитесь на **WireGuard** в том же окне.
+Use Ethernet and a phone hotspot together for parallel downloads, or route IPv4 and IPv6 through one WireGuard tunnel. FlowMerge puts both controls and a live traffic graph in a single Windows dashboard.
 
-**[Скачать FlowMerge.exe для Windows x64](https://github.com/feds1337/FlowMerge/releases/latest/download/FlowMerge.exe)** · [Руководство](docs/guide.md) · [Лицензия MIT](LICENSE)
+**[Download the Windows x64 installer](https://github.com/feds1337/FlowMerge/releases/latest/download/FlowMerge-Setup-x64.msi)** · [Release notes](https://github.com/feds1337/FlowMerge/releases/latest) · [User guide](docs/guide.md) · [Build from source](#build-from-source)
 
-![Панель FlowMerge с графиком скорости и нагрузкой на два адаптера. Данные для примера.](docs/dashboard.png)
+![FlowMerge showing two active links, their traffic shares and a 60-second speed graph with example data](docs/dashboard.png)
 
-## С чего начать
+## Get started
 
-Запустите `FlowMerge.exe` в Windows 10 или 11 x64. Для изменения маршрутов нужны права администратора. Если уже работает net-merge, программа предложит закрыть его перед переключением.
+1. Install **FlowMerge-Setup-x64.msi** on Windows 10 or 11 x64 with .NET Framework 4.8. Close any running copy of FlowMerge first.
+2. Open **FlowMerge** from Start. Windows requests administrator access for network routing and service management.
+3. Choose a mode. If net-merge is running, FlowMerge asks before closing it. Switching modes may interrupt active connections.
 
-| Задача | Что выбрать |
+| Goal | What to do |
 | --- | --- |
-| Скачать игру или несколько файлов через две независимые линии | **Объединить сети**. Программа выбирает канал для каждого нового соединения по скорости и нагрузке. |
-| Продолжить загрузку во время матча или звонка | **Игровой режим**. По возможности новые соединения уходят на другой канал. |
-| Направить IPv4 и IPv6 через один туннель | Установите [WireGuard для Windows](https://www.wireguard.com/install/), импортируйте свой [профиль .conf](docs/guide.md) и нажмите **«Включить VPN»**. Дождитесь статуса **«VPN подключён»**. |
+| Download several files over two independent links | Connect both adapters and select **Combine links**. Check **Traffic share** while the downloads run. |
+| Keep a game or call responsive | Enable **Game mode** while balancing. FlowMerge steers new downloads to another link when possible. |
+| Route traffic through a VPN | Install [WireGuard for Windows](https://www.wireguard.com/install/), choose **Import .conf** and select **Connect VPN**. Wait for **VPN connected**. |
 
-Одно TCP-соединение использует один канал. Если доступна только одна линия, объединение автоматически приостанавливается при низкой нагрузке и возобновляется после восстановления второй линии.
+**One TCP connection stays on one adapter.** A single transfer may use several connections, depending on the application and server. Two connections to the same router can share a bottleneck.
 
-**VPN и объединение работают по очереди.** При смене режима текущие соединения могут прерваться, а до запуска туннеля трафик может идти напрямую. Для подтверждения подключения FlowMerge проверяет маршруты IPv4 и IPv6 и время последнего ответа WireGuard.
+**Balancing and VPN are separate modes.** WireGuard pauses balancing. Traffic may travel directly before a tunnel connects, during a switch or after the service stops. See [routing and recovery](docs/guide.md#wireguard) before relying on the VPN.
 
-## Что ускорили
+## Read the dashboard
 
-Планировщик теперь считает неактивные TCP-соединения при замере нагрузки. Раньше он заново обходил их при каждом выборе канала.
+- Choose **15s**, **30s** or **60s** and hover over the graph to inspect a sample. Rates include all applications on the physical adapters.
+- Use **Hide IPs** before sharing a screenshot. This masks adapter addresses and the VPN endpoint in the dashboard.
+- Switch between English and Russian with **RU** or **EN**. The dashboard remembers your preference.
 
-| Открытые соединения | net-merge 0.4.7 | FlowMerge |
-| ---: | ---: | ---: |
-| 64 | 571 нс | 38 нс |
-| 1 000 | 7 361 нс | 47 нс |
+## Install and update
 
-В таблице показано медианное время выбора и освобождения канала на двух моделируемых адаптерах. Для каждого сценария [тест планировщика](internal/engine/sched_speed_test.go) запускали трижды на 450 мс в Windows x64 с Go 1.27.5. Скорость загрузки в Мбит/с зависит от линий, сервера и количества параллельных соединений.
+The MSI adds a Start menu shortcut, an optional desktop shortcut and a Windows uninstall entry. The [standalone executable](https://github.com/feds1337/FlowMerge/releases/latest/download/FlowMerge.exe) remains available for existing installations and the in-app updater.
 
-## Обновления
+**Updates** checks GitHub Releases once a day by default. You decide when to install. The updater verifies an Ed25519 signature over the release manifest, then checks the downloaded executable against its size and SHA-256. This signature covers the application update. The MSI and EXE do not carry a Windows Authenticode signature. Compare your download with [SHA256SUMS.txt](https://github.com/feds1337/FlowMerge/releases/latest/download/SHA256SUMS.txt).
 
-Нажмите **«Обновления»**, чтобы проверить стабильные выпуски на GitHub. FlowMerge проверяет подпись Ed25519 у манифеста, скачивает EXE по вашему запросу и сверяет его размер и SHA-256. Новая версия откроется при следующем запуске. Автоматическую проверку раз в сутки можно отключить. Профиль WireGuard хранится отдельно и зашифрован для вашей учётной записи Windows.
+## Build from source
 
-## Сборка и авторство
-
-Для сборки нужны Go 1.27.5 и .NET Framework 4.8 с WPF. Из корня проекта в PowerShell выполните команду сборки с тестами.
+Use Windows x64, PowerShell 7.3 or later, Go 1.27 and .NET Framework 4.8 with WPF. Run these commands in the repository root.
 
 ```powershell
 .\desktop\build.ps1 -Test
+.\scripts\installer.ps1
 ```
 
-Готовая программа появится в `dist\FlowMerge.exe`. Отдельно описан [выпуск обновлений](docs/publishing.md).
+The outputs are `dist\FlowMerge.exe` and `dist\FlowMerge-Setup-x64.msi`. The scripts verify Wintun and fetch a pinned WiX toolset into the build folder. No publisher key is required for local builds.
 
-FlowMerge — независимый форк [net-merge 0.4.7](https://github.com/net-merge/net-merge/tree/e775c7d58e0ecaff4e8ecf7a1d84e7fd109284ae) для Windows. Автор исходного проекта — Rohit Mahto. В форке появились русскоязычная панель, управление WireGuard, обновления через GitHub Releases и изменения в планировщике. Исходный код распространяется по [лицензии MIT](LICENSE).
+[Architecture and tests](CONTRIBUTING.md) · [Publishing a release](docs/publishing.md) · [Changelog](CHANGELOG.md)
+
+## Credits
+
+FlowMerge is an independent Windows fork of [net-merge 0.4.7](https://github.com/net-merge/net-merge/tree/e775c7d58e0ecaff4e8ecf7a1d84e7fd109284ae) by Rohit Mahto. This fork adds the WPF dashboard, WireGuard controls, standby logic, scheduler changes and signed update manifests.
+
+[MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

@@ -19,3 +19,6 @@
 /.idea/
 *.png
 !docs/dashboard.png
+*.msi
+*.wixobj
+*.wixpdb
