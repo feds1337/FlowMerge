@@ -50,7 +50,7 @@ func channel() (string, error) {
 		}
 	}
 	if !validRepo.MatchString(repo) {
-		return "", errors.New("Канал GitHub появится после первой публикации FlowMerge.")
+		return "", errors.New("GitHub updates require a published build of FlowMerge.")
 	}
 	return repo, nil
 }
@@ -63,7 +63,7 @@ func smallFile(p string, n int64) ([]byte, error) {
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, n+1))
 	if err != nil || int64(len(b)) > n {
-		return nil, errors.New("Неверный размер файла обновления.")
+		return nil, errors.New("Invalid update file size.")
 	}
 	return b, nil
 }
@@ -77,7 +77,7 @@ func isReal(p string, folder bool) error {
 		return err
 	}
 	if a&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || (a&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != folder {
-		return errors.New("Недопустимый путь к обновлению.")
+		return errors.New("Invalid update path.")
 	}
 	return nil
 }
@@ -116,13 +116,13 @@ func installed(folder, repo, version, key string) (updateResult, error) {
 	}
 	var item appliedUpdate
 	if json.Unmarshal(b, &item) != nil || !validBinary.MatchString(item.File) {
-		return updateResult{}, errors.New("Повреждена запись установленного обновления.")
+		return updateResult{}, errors.New("The installed update record is damaged.")
 	}
 	// Ignore the session's own version or older versions. Never use this
 	// unverified comparison for authentication or for a launch decision.
 	var info struct{ Version string }
 	if json.Unmarshal(item.Manifest, &info) != nil || !strings.HasPrefix(item.File, "FlowMerge-"+info.Version+"-") {
-		return updateResult{}, errors.New("Не удалось прочитать версию обновления.")
+		return updateResult{}, errors.New("Could not read the update version.")
 	}
 	if !newerVersion(info.Version, version) {
 		return updateResult{}, nil
@@ -196,7 +196,7 @@ func updateCommand(args []string) (updateResult, error) {
 		return installed(folder, repo, buildVersion, publisherKey)
 	}
 	if !(len(args) == 1 && args[0] == "check" || len(args) == 2 && args[0] == "install") {
-		return none, errors.New("Неверная команда обновления.")
+		return none, errors.New("Unknown update command.")
 	}
 	repo, err := channel()
 	if err != nil {
@@ -212,10 +212,10 @@ func updateCommand(args []string) (updateResult, error) {
 		return updateResult{Version: rel.Version, Notes: rel.Notes}, nil
 	}
 	if rel.Version == "" || rel.Version != args[1] {
-		return none, errors.New("Выпуск изменился. Снова проверьте обновления.")
+		return none, errors.New("The release has changed. Check for updates again.")
 	}
 	if !windows.GetCurrentProcessToken().IsElevated() {
-		return none, errors.New("Для установки нужны права администратора.")
+		return none, errors.New("Installation requires administrator privileges.")
 	}
 	folder, err := updateFolder(true)
 	if err != nil {
@@ -238,7 +238,7 @@ func updateCommand(args []string) (updateResult, error) {
 	manifest, signature := flowupdate.Signed(rel)
 	item := appliedUpdate{filepath.Base(p), manifest, signature}
 	if !validBinary.MatchString(item.File) {
-		return none, errors.New("Неверное имя обновления.")
+		return none, errors.New("Invalid update filename.")
 	}
 	if _, err := flowupdate.VerifySaved(repo, buildVersion, publisherKey, manifest, signature, p); err != nil {
 		return none, err

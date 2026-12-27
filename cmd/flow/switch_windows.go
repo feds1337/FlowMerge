@@ -39,7 +39,7 @@ func (c *controller) change(to string, takeOver bool) error {
 		return nil
 	}
 	if to != "merge" && to != "vpn" {
-		return errors.New("Неизвестный режим")
+		return errors.New("Unknown network mode")
 	}
 	if to == "merge" && c.merge || to == "vpn" && c.vpn {
 		return nil
@@ -49,7 +49,7 @@ func (c *controller) change(to string, takeOver bool) error {
 		return err
 	}
 	if other {
-		return errors.New("Сначала отключите другой туннель в WireGuard.")
+		return errors.New("Disconnect the other WireGuard tunnel first.")
 	}
 	switch to {
 	case "merge":
@@ -67,7 +67,7 @@ func (c *controller) change(to string, takeOver bool) error {
 			c.resume = false
 		}
 		if err := c.net.startMerge(); err != nil {
-			return fmt.Errorf("Не удалось включить объединение. %w", err)
+			return fmt.Errorf("Could not start load balancing. %w", err)
 		}
 		c.merge = true
 	case "vpn":
@@ -87,7 +87,7 @@ func (c *controller) change(to string, takeOver bool) error {
 			// against a partially configured or failing WireGuard service.
 			// Start cleans up a failed service. Leave an uncertain startup
 			// alone so its firewall cannot be torn down by a timeout.
-			return fmt.Errorf("Не удалось подтвердить запуск VPN. %w", err)
+			return fmt.Errorf("Could not confirm the VPN connection. %w", err)
 		}
 		c.vpn = true
 		c.resume = prev

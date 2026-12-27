@@ -54,14 +54,14 @@ func (s *system) claim(takeOver bool) error {
 	}
 	if s.external() {
 		if !takeOver {
-			return errors.New("Запущен net-merge. Повторите выбор режима и подтвердите переключение.")
+			return errors.New("net-merge is running. Choose a mode again and confirm the switch.")
 		}
 		// net-merge consumes this exact request in its own normal event loop.
 		// CreateNew never truncates a pre-existing file or follows a file symlink.
 		p := filepath.Join(state.DefaultDir(), "ctl", "quit")
 		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
-			return errors.New("Закройте net-merge через значок в трее и повторите попытку.")
+			return errors.New("Quit net-merge from the system tray and try again.")
 		}
 		f.Close()
 		until := time.Now().Add(16 * time.Second)
@@ -70,7 +70,7 @@ func (s *system) claim(takeOver bool) error {
 		}
 		if platform.InstanceRunning() {
 			_ = os.Remove(p)
-			return errors.New("net-merge ещё работает. Завершите его из трея и повторите попытку.")
+			return errors.New("net-merge is still running. Quit it from the system tray and try again.")
 		}
 	}
 	key, _ := windows.UTF16PtrFromString("Global\\net-merge")
@@ -79,7 +79,7 @@ func (s *system) claim(takeOver bool) error {
 		if handle != 0 {
 			windows.CloseHandle(handle)
 		}
-		return errors.New("Сеть уже занята другим экземпляром net-merge.")
+		return errors.New("Another instance of net-merge is using these connections.")
 	}
 	// Intentionally held for the session (including VPN mode).
 	s.owns = true
@@ -95,7 +95,7 @@ func (s *system) checkMerge() error {
 		return err
 	}
 	if len(ns) == 0 {
-		return errors.New("Подключите сетевой адаптер с доступом в интернет.")
+		return errors.New("Connect a network adapter with internet access.")
 	}
 	s.sched.Update(ns)
 	return nil
@@ -187,7 +187,7 @@ func (s *session) pollVPN(force bool) error {
 		return err
 	}
 	if !active && s.vpn {
-		s.warning = "Служба WireGuard остановлена. Трафик может идти без VPN."
+		s.warning = "The WireGuard service stopped. Traffic may bypass the VPN."
 		s.resume = false
 	}
 	s.vpn = active
@@ -201,7 +201,7 @@ func (s *session) pollVPN(force bool) error {
 	if s.merge {
 		s.sys.stopMerge()
 		s.merge = false
-		s.warning = "Появился туннель WireGuard. Объединение остановлено."
+		s.warning = "A WireGuard tunnel appeared. Load balancing has stopped."
 	}
 	if !s.sys.owns && !s.sys.external() {
 		_ = s.sys.claim(false)
@@ -234,7 +234,7 @@ func (s *session) report(sample bool, reply string, actionErr error) report {
 		Game: s.sys.sched.GameMode(), Sample: sample, Resume: s.resume, Reply: reply,
 		Links: s.sys.sched.Snapshot(), Warning: s.warning}
 	if !s.checked && !s.sys.preview {
-		v.Warning = "Состояние службы VPN неизвестно. Проверьте WireGuard."
+		v.Warning = "Unable to verify the VPN service. Check WireGuard."
 	}
 	if v.External {
 		if st, ok := state.Read(state.DefaultDir()); ok {
@@ -252,7 +252,7 @@ func (s *session) report(sample bool, reply string, actionErr error) report {
 		v.Routes = s.routes
 		v.Delayed = !s.waitingSince.IsZero() && time.Since(s.waitingSince) > 25*time.Second
 		if v.External {
-			v.Warning = "Одновременно работает net-merge. Закройте его через трей."
+			v.Warning = "net-merge is running at the same time. Quit it from the system tray."
 		}
 	}
 	if actionErr != nil {
@@ -265,7 +265,7 @@ func (s *session) report(sample bool, reply string, actionErr error) report {
 func (s *session) command(r request) error {
 	defer clear(r.Data)
 	if s.sys.preview || !platform.IsAdmin() {
-		return errors.New("Нужны права администратора.")
+		return errors.New("Administrator privileges are required.")
 	}
 	if r.Action == "game" {
 		s.sys.sched.SetGameMode(r.Enabled)
@@ -282,14 +282,14 @@ func (s *session) command(r request) error {
 	}
 	if r.Action == "import" {
 		if s.vpn {
-			return errors.New("Отключите VPN перед заменой профиля.")
+			return errors.New("Disconnect the VPN before replacing your profile.")
 		}
 		if err := flowvpn.Save(r.Data); err != nil {
 			return err
 		}
 		s.refreshProfile()
 		if s.endpoint == "" {
-			return errors.New("Не удалось прочесть сохранённый профиль.")
+			return errors.New("Could not read the saved profile.")
 		}
 		return nil
 	}
@@ -375,14 +375,14 @@ func run(preview bool) error {
 				if active, err := flowvpn.OtherActive(); active || err != nil || vpnErr != nil {
 					sys.stopMerge()
 					s.merge = false
-					s.warning = "Запущен другой туннель WireGuard. Объединение остановлено."
+					s.warning = "Another WireGuard tunnel started. Load balancing has stopped."
 					if err != nil || vpnErr != nil {
-						s.warning = "Не удалось проверить WireGuard. Объединение остановлено."
+						s.warning = "Unable to check WireGuard. Load balancing has stopped."
 					}
 				} else if err := sys.adjust(now); err != nil {
 					sys.stopMerge()
 					s.merge = false
-					s.warning = "Не удалось возобновить объединение. Повторите попытку."
+					s.warning = "Could not resume load balancing. Try again."
 				}
 			}
 			if err := enc.Encode(s.report(true, "", nil)); err != nil {
@@ -421,7 +421,7 @@ func main() {
 		var b []byte
 		b, err = io.ReadAll(io.LimitReader(os.Stdin, 65537))
 		if err == nil && len(b) > 65536 {
-			err = errors.New("Слишком большой профиль.")
+			err = errors.New("The profile is too large.")
 		}
 		if err == nil {
 			err = flowvpn.Save(b)
