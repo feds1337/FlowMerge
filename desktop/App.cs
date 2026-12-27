@@ -20,7 +20,7 @@ using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
 [assembly: AssemblyTitle("FlowMerge")]
-[assembly: AssemblyDescription("FlowMerge • Панель сети")]
+[assembly: AssemblyDescription("FlowMerge network dashboard")]
 [assembly: AssemblyProduct("FlowMerge")]
 [assembly: AssemblyCopyright("FlowMerge, based on net-merge (MIT)")]
 namespace FlowMerge {
@@ -30,6 +30,7 @@ namespace FlowMerge {
         public string IP6 {get;set;}
         public string State {get;set;}
         public string State6 {get;set;}
+        public bool Phone {get;set;}
         public bool Present {get;set;}
         public long Active {get;set;}
         public double LinkIn {get;set;}
@@ -56,7 +57,7 @@ namespace FlowMerge {
     internal static class Payload {
         public static Stream Open(string name) {
             Stream s = typeof(Payload).Assembly.GetManifestResourceStream(name);
-            if (s == null) throw new InvalidDataException("Нет ресурса " + name);
+            if (s == null) throw new InvalidDataException(Locale.Tr("Missing resource: ") + name);
             return s;
         }
 
@@ -77,10 +78,10 @@ namespace FlowMerge {
                     } finally { if(File.Exists(temp)) File.Delete(temp); }
                 }
                 if((File.GetAttributes(dest)&FileAttributes.ReparsePoint)!=0)
-                    throw new IOException("Недопустимый путь к компоненту.");
+                    throw new IOException(Locale.Tr("Invalid component path."));
                 using(var existing=File.OpenRead(dest)){
                     if(!String.Equals(expected,Digest(existing),StringComparison.Ordinal))
-                        throw new IOException("Компонент "+name+" изменён. Удалите папку "+folder+" и откройте FlowMerge заново.");
+                        throw new IOException(Locale.Tr("Component ")+name+Locale.Tr(" has changed. Delete the folder ")+folder+Locale.Tr(" and reopen FlowMerge."));
                 }
             }
         }
@@ -91,7 +92,7 @@ namespace FlowMerge {
             string folder=Path.Combine(root,version);
             foreach(string d in new[]{root,folder}){
                 Directory.CreateDirectory(d);
-                if((File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0) throw new IOException("Неверный каталог FlowMerge.");
+                if((File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0) throw new IOException(Locale.Tr("Invalid FlowMerge directory."));
             }
             foreach(string file in new[]{"FlowCore.exe","wintun.dll","wintun-LICENSE.txt","LICENSE","THIRD-PARTY-NOTICES.md","Component-Licenses.txt"})
                 Extract(folder,file);
@@ -108,11 +109,11 @@ namespace FlowMerge {
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
         Report current;
         bool busy=true, closing, done, lost, hidden;
-        string task="Запуск…";
+        string task=Locale.Tr("Starting…");
         DateTime lastData=DateTime.UtcNow;
         readonly DispatcherTimer watchdog=new DispatcherTimer();
-        readonly CultureInfo ru=CultureInfo.GetCultureInfo("ru-RU");
-        static readonly Brush Mint=BrushOf("#50E3B0"), Iris=BrushOf("#A2AEFF"), Soft=BrushOf("#A2B3CA"),
+        CultureInfo culture {get{return Locale.Culture;}}
+        static readonly Brush Mint=BrushOf("#52E4B7"), Iris=BrushOf("#ABA5FF"), Soft=BrushOf("#A3AEC0"),
             Amber=BrushOf("#FFD28D"), Red=BrushOf("#FF9A9E"), Primary=BrushOf("#F2F6FF");
         static Brush BrushOf(string value){
             var b=(SolidColorBrush)new BrushConverter().ConvertFromString(value);
@@ -127,7 +128,7 @@ namespace FlowMerge {
             try {
                 if(LaunchAvailableUpdate())return 0;
             }catch(Exception ex){
-                MessageBox.Show("Не удалось открыть обновление. Используется исходная версия.\n\n"+ex.GetBaseException().Message,
+                MessageBox.Show(Locale.Tr("Could not open the update. Using the original version.\n\n")+ex.GetBaseException().Message,
                     "FlowMerge",MessageBoxButton.OK,MessageBoxImage.Warning);
             }
 #endif
@@ -140,7 +141,7 @@ namespace FlowMerge {
 #endif
                 out created)){
                 if(!created) {
-                    MessageBox.Show("FlowMerge уже открыт. Нажмите на значок в трее.","FlowMerge");
+                    MessageBox.Show(Locale.Tr("FlowMerge is already open. Click its icon in the system tray."),"FlowMerge");
                     return 0;
                 }
                 var app=new App();
@@ -149,7 +150,7 @@ namespace FlowMerge {
 #if PREVIEW
                     Console.Error.WriteLine(ex);
 #else
-                    MessageBox.Show(ex.GetBaseException().Message,"Не удалось запустить FlowMerge",MessageBoxButton.OK,MessageBoxImage.Error);
+                    MessageBox.Show(ex.GetBaseException().Message,Locale.Tr("Could not start FlowMerge"),MessageBoxButton.OK,MessageBoxImage.Error);
 #endif
                     return 1;
                 }
@@ -184,18 +185,19 @@ namespace FlowMerge {
             Btn("Import").Click+=delegate { Import(); };
             Btn("Help").Click+=delegate { Help(); };
             ConfigureUpdates();
+            Preferences();
             Btn("Close").Click+=delegate { win.Close(); };
             Btn("Min").Click+=delegate { Hide(); };
             win.StateChanged+=delegate { if(win.WindowState==WindowState.Minimized) Hide(); };
             win.Closing+=OnClosing;
-            Busy(true,"Проверка подключений…");
+            Busy(true,Locale.Tr("Checking connections…"));
 #if PREVIEW
             return RenderingTest();
 #else
             tray=new Forms.NotifyIcon{Icon=icon,Text="FlowMerge",Visible=true};
             var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("Открыть FlowMerge",null,delegate{Restore();});
-            menu.Items.Add("Выход",null,delegate{Restore();win.Close();});
+            menu.Items.Add(Locale.Tr("Open FlowMerge"),null,delegate{Restore();});
+            menu.Items.Add(Locale.Tr("Quit"),null,delegate{Restore();win.Close();});
             tray.ContextMenuStrip=menu;
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e){if(e.Button==Forms.MouseButtons.Left)Restore();};
             tray.BalloonTipClicked+=delegate{Restore();};
@@ -220,29 +222,30 @@ namespace FlowMerge {
                     if(lost || done)return;
                     if(!e.Data.StartsWith("{\"Mode\":",StringComparison.Ordinal))return;
                     try{Update(json.Deserialize<Report>(e.Data));}
-                    catch(Exception){Disconnected("Некорректный ответ сетевого модуля.");}
+                    catch(Exception){Disconnected(Locale.Tr("Invalid response from the network engine."));}
                 }));
             };
             child.EnableRaisingEvents=true;
             child.Exited+=delegate{
                 win.Dispatcher.BeginInvoke(new Action(delegate{
                     if(closing){done=true;win.Close();}
-                    else Disconnected("Сетевой модуль остановлен. Проверьте WireGuard и перезапустите FlowMerge.");
+                    else Disconnected(Locale.Tr("The network engine stopped. Check WireGuard and restart FlowMerge."));
                 }));
             };
-            if(!child.Start())throw new IOException("Не удалось запустить сетевой модуль.");
+            if(!child.Start())throw new IOException(Locale.Tr("Could not start the network engine."));
             child.BeginOutputReadLine();
             watchdog.Interval=TimeSpan.FromSeconds(2);
             watchdog.Tick+=delegate{
                 if(lost || done)return;
                 if((DateTime.UtcNow-lastData).TotalSeconds>(busy?60:8)){
-                    Text("Hint").Text="Модуль не отвечает. Проверьте состояние сети и WireGuard.";
+                    Text("Hint").Text=Locale.Tr("The engine is not responding. Check the network and WireGuard.");
                     Text("Hint").Foreground=Red;
-                    Text("Status").Text="Нет данных";
+                    View<Border>("StatusBadge").Background=RedTint;
+                    Text("Status").Text=Locale.Tr("No data");
                     View<System.Windows.Shapes.Ellipse>("Led").Fill=Red;
-                    if(tray!=null)tray.Text="FlowMerge • Нет данных";
+                    if(tray!=null)tray.Text=Locale.Tr("FlowMerge • No data");
                     if(busy && (DateTime.UtcNow-lastData).TotalSeconds>90)
-                        Disconnected("Модуль не отвечает. Перезапустите FlowMerge и проверьте WireGuard.");
+                        Disconnected(Locale.Tr("The engine is not responding. Restart FlowMerge and check WireGuard."));
                 }
             };
             watchdog.Start();
@@ -263,9 +266,10 @@ namespace FlowMerge {
             closing=false;
             Busy(true,message);
             Text("Hint").Foreground=Red;
-            Text("Status").Text="Нет данных";
+            View<Border>("StatusBadge").Background=RedTint;
+            Text("Status").Text=Locale.Tr("No data");
             View<System.Windows.Shapes.Ellipse>("Led").Fill=Red;
-            if(tray!=null)tray.Text="FlowMerge • Нет данных";
+            if(tray!=null)tray.Text=Locale.Tr("FlowMerge • No data");
             Restore();
         }
         void Hide(){if(tray==null)return;hidden=true;win.Hide();}
@@ -278,11 +282,11 @@ namespace FlowMerge {
             e.Cancel=true;
             if(busy || closing)return;
             if(installingUpdate){
-                MessageBox.Show(win,"Дождитесь завершения установки. Окно можно свернуть в трей.","FlowMerge");
+                MessageBox.Show(win,Locale.Tr("Wait for the installation to finish. You can minimize FlowMerge to the tray."),"FlowMerge");
                 return;
             }
             if(current!=null && current.Mode!="idle" &&
-                !Ask("Выключить "+(current.Mode=="vpn"?"VPN":"объединение")+" и выйти?\n\nЧтобы оставить соединение активным, выберите «Нет» и сверните окно кнопкой «−»."))return;
+                !Ask(Locale.Tr("Turn off ")+(current.Mode=="vpn"?"VPN":Locale.Tr("load balancing"))+Locale.Tr(" and quit?\n\nTo stay connected, choose No and minimize FlowMerge to the tray.")))return;
             closing=true;
             Send("quit",false,false,null);
         }
@@ -291,13 +295,13 @@ namespace FlowMerge {
             if(current.Mode==mode) {Send("off",false,false,null);return;}
             if(mode=="vpn" && !current.Profile){Import();return;}
             bool take=current.External;
-            if(take && !Ask("Сейчас запущен net-merge. Закрыть его и "+(mode=="vpn"?"включить WireGuard":"начать объединение в FlowMerge")+"?\n\nОткрытые соединения могут прерваться. Автозапуск исходной программы не изменится."))return;
-            if(current.Mode=="vpn" && mode=="merge" && !Ask("Отключить VPN и перейти к объединению? Трафик пойдёт напрямую через подключённые сети."))return;
+            if(take && !Ask(Locale.Tr("net-merge is running. Quit it and ")+(mode=="vpn"?Locale.Tr("connect to WireGuard"):Locale.Tr("start load balancing in FlowMerge"))+Locale.Tr("?\n\nActive connections may drop. Your net-merge startup settings will stay the same.")))return;
+            if(current.Mode=="vpn" && mode=="merge" && !Ask(Locale.Tr("Disconnect the VPN and start load balancing? Traffic will go directly through your network adapters.")))return;
             Send(mode,take,false,null);
         }
         void Send(string action,bool take,bool game,byte[] data){
             if(busy || lost)return;
-            Busy(true,action=="vpn"?"Запускаем WireGuard…":action=="merge"?"Подключаем адаптеры…":action=="off"?"Восстанавливаем прямое соединение…":action=="quit"?"Отключаем сетевой модуль…":"Сохраняем выбор…");
+            Busy(true,action=="vpn"?Locale.Tr("Starting WireGuard…"):action=="merge"?Locale.Tr("Connecting adapters…"):action=="off"?Locale.Tr("Restoring the direct connection…"):action=="quit"?Locale.Tr("Stopping the network engine…"):Locale.Tr("Saving settings…"));
             try{
                 string line=json.Serialize(new {Action=action,TakeOver=take,Enabled=game,Data=data==null?null:Convert.ToBase64String(data)});
                 // Keep the wire protocol ASCII regardless of the Windows console code page.
@@ -307,10 +311,11 @@ namespace FlowMerge {
                     pipe.Write(input,0,input.Length);
                     pipe.Flush();
                 }finally{Array.Clear(input,0,input.Length);}
-            }catch{Disconnected("Не удалось связаться с сетевым модулем. Перезапустите FlowMerge.");}
+            }catch{Disconnected(Locale.Tr("The network engine is unreachable. Restart FlowMerge."));}
         }
         void Busy(bool value,string caption){
             busy=value;
+            Btn("LocaleSwitch").IsEnabled=!value && !checkingUpdate && !installingUpdate;
             task=caption;
             foreach(var name in new[]{"Merge","VPN","Import","Game"})Btn(name).IsEnabled=!busy;
             if(busy){
@@ -321,29 +326,29 @@ namespace FlowMerge {
         }
         void Import(){
             if(busy || current==null || current.Mode=="vpn")return;
-            var picker=new Microsoft.Win32.OpenFileDialog{Filter="WireGuard (*.conf)|*.conf",Title="Выберите профиль WireGuard",CheckFileExists=true,Multiselect=false};
+            var picker=new Microsoft.Win32.OpenFileDialog{Filter="WireGuard (*.conf)|*.conf",Title=Locale.Tr("Select a WireGuard profile"),CheckFileExists=true,Multiselect=false};
             if(picker.ShowDialog(win)!=true)return;
-            if(current.Profile && !Ask("Заменить личный профиль WireGuard? Новый профиль будет зашифрован для вашей учётной записи Windows."))return;
+            if(current.Profile && !Ask(Locale.Tr("Replace the current WireGuard profile? The new one will be encrypted for your Windows account.")))return;
             byte[] bytes=null;
             try{
                 using (var fs=File.OpenRead(picker.FileName)){
-                    if(fs.Length<1 || fs.Length>65536)throw new IOException("Размер файла должен быть от 1 байта до 64 КБ.");
+                    if(fs.Length<1 || fs.Length>65536)throw new IOException(Locale.Tr("Choose a file between 1 byte and 64 KiB."));
                     using(var reader=new BinaryReader(fs))bytes=reader.ReadBytes((int)fs.Length);
                 }
                 Send("import",false,false,bytes);
             }
-            catch(Exception ex){MessageBox.Show(win,ex.Message,"Импорт",MessageBoxButton.OK,MessageBoxImage.Warning);}
+            catch(Exception ex){MessageBox.Show(win,ex.Message,Locale.Tr("Import"),MessageBoxButton.OK,MessageBoxImage.Warning);}
             finally {if(bytes!=null)Array.Clear(bytes,0,bytes.Length);}
         }
         void Help(){
             MessageBox.Show(win,
-                "Объединение делит новые соединения между доступными сетями. Оно особенно полезно для параллельных загрузок. Один поток идёт через один адаптер. Для прироста нужны независимые каналы.\n\n"+
-                "Если остался один канал, при низкой нагрузке объединение приостанавливается. Когда второй канал снова доступен, работа возобновляется автоматически.\n\n"+
-                "Игровой режим действует при объединении. Новые загрузки по возможности обходят адаптер с активной игрой или звонком.\n\n"+
-                "WireGuard направляет IPv4 и IPv6 в один VPN и останавливает объединение. До подтверждения подключения, при переключении и после остановки службы возможен прямой трафик. При недоступности сервера сеть может блокироваться. Отключите VPN, чтобы вернуться к обычной сети.\n\n"+
-                "Скорость показана по счётчикам физических адаптеров и включает весь трафик. Цифры у каналов показывают число соединений через балансировщик. «−» оставляет программу в трее, «×» завершает работу.\n\n"+
-                "FlowMerge "+ReleaseInfo.Version+"  •  На базе net-merge 0.4.7 (MIT).",
-                "Как работает FlowMerge",MessageBoxButton.OK,MessageBoxImage.Information);
+                Locale.Tr("FlowMerge distributes new connections across independent networks. Parallel downloads can use multiple links. Each TCP connection stays on one adapter.\n\n")+
+                Locale.Tr("When only one link is available and traffic is low, balancing pauses. It resumes once a second link is stable.\n\n")+
+                Locale.Tr("Game mode steers new downloads away from an adapter carrying a game or a call when another link is available.\n\n")+
+                Locale.Tr("WireGuard pauses balancing and routes IPv4 and IPv6 through one VPN. Traffic may go directly during a switch or before confirmation. If the server is unreachable, disconnect the VPN to restore normal access.\n\n")+
+                Locale.Tr("The graph includes traffic from all apps on your physical adapters. Hover to inspect a sample. Minimize to keep the network running or close to quit.\n\n")+
+                "FlowMerge "+ReleaseInfo.Version+Locale.Tr("  •  Based on net-merge 0.4.7 (MIT)."),
+                Locale.Tr("How FlowMerge works"),MessageBoxButton.OK,MessageBoxImage.Information);
         }
     }
 }

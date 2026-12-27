@@ -8,26 +8,26 @@ using Forms=System.Windows.Forms;
 namespace FlowMerge {
     internal sealed partial class App {
         string Format(double value) {
-            return value>0 && value<0.01 ? "<0,01" :
-                value.ToString(value>=100?"0.0":"0.00",ru);
+            return value>0 && value<0.01 ? "<"+0.01.ToString("0.00",culture) :
+                value.ToString(value>=100?"0.0":"0.00",culture);
         }
         void Rate(string name,double rate) {
             Text(name).Text=Format(rate>=1000?rate/1000:rate);
-            Text(name+"Unit").Text=rate>=1000?"Гбит/с":"Мбит/с";
+            Text(name+"Unit").Text=rate>=1000?Locale.Tr("Gbps"):Locale.Tr("Mbps");
         }
-        readonly static Brush Divider=BrushOf("#243449"), TrackOff=BrushOf("#384A63"), Dark=BrushOf("#0B2325");
+        readonly static Brush Divider=BrushOf("#292F3C"), TrackOff=BrushOf("#404C60"), Dark=BrushOf("#0B2325");
         string lastAlert="";
         DateTime lastPoint;
-        void Update(Report r){
-            lastData=DateTime.UtcNow;
-            if(!String.IsNullOrEmpty(r.Reply)) {Busy(false,"");closing=false;}
+        void Update(Report r,bool repaint=false){
+            if(!repaint)lastData=DateTime.UtcNow;
+            if(!repaint && !String.IsNullOrEmpty(r.Reply)) {Busy(false,"");closing=false;}
             bool vpn=r.Mode=="vpn", merge=r.Mode=="merge";
             bool balanced=merge || r.ExternalOn;
             var all=(r.Links??new Link[0]).Where(x=>x.Present).ToArray();
             double down=all.Sum(n=>n.LinkIn)*8e-6, up=all.Sum(n=>n.LinkOut)*8e-6;
             if(current!=null && current.Mode!=r.Mode)plot.Clear();
             current=r;
-            if(r.Sample){
+            if(!repaint && r.Sample){
                 if(lastPoint!=default(DateTime) && (lastData-lastPoint).TotalSeconds>2.5)plot.Clear();
                 plot.Push(down,up);
                 lastPoint=lastData;
@@ -40,52 +40,52 @@ namespace FlowMerge {
             string status, hint, alert="";
             Brush accent=Soft;
             int active=all.Count(n=>n.State=="up" || n.State6=="up");
-            string note=balanced? "Доступно каналов: "+active+" из "+all.Length:"Автовыбор быстрого канала";
-            string wg="Весь трафик IPv4 и IPv6";
+            string note=balanced? Locale.Tr("Active links: ")+active+Locale.Tr(" of ")+all.Length:Locale.Tr("Automatic link selection");
+            string wg=Locale.Tr("Route all IPv4 and IPv6 traffic");
             if(vpn){
-                status=connected?"VPN подключён":r.Handshake==0?"Ожидание VPN":"Проверьте VPN";
+                status=connected?Locale.Tr("VPN connected"):r.Handshake==0?Locale.Tr("Connecting VPN"):Locale.Tr("Check VPN");
                 accent=connected?Mint:Amber;
                 if(!r.Routes){
-                    wg="Проверяем маршруты IPv4 и IPv6";
-                    hint="Полный маршрут пока не подтверждён. Трафик может идти без VPN.";
+                    wg=Locale.Tr("Checking IPv4 and IPv6 routes");
+                    hint=Locale.Tr("Full tunnel routes are unconfirmed. Traffic may bypass the VPN.");
                 }else if(!connected){
-                    wg=r.Handshake==0?"Ожидаем ответа сервера":"Давно нет ответа сервера";
-                    hint="Подключение не подтверждено. Если сеть недоступна, отключите VPN или проверьте профиль.";
+                    wg=r.Handshake==0?Locale.Tr("Waiting for the server"):Locale.Tr("No recent handshake");
+                    hint=Locale.Tr("VPN unconfirmed. If you lose internet access, disconnect the VPN or check your profile.");
                 }else{
-                    wg="IPv4 + IPv6   ·   Ответ "+age+" с назад";
-                    hint="Трафик идёт через WireGuard. Объединение приостановлено до смены режима.";
+                    wg=Locale.Tr("IPv4 + IPv6   ·   Handshake ")+age+Locale.Tr("s ago");
+                    hint=Locale.Tr("WireGuard is routing traffic. Load balancing is paused until you switch modes.");
                 }
                 if(!connected && (r.Handshake!=0 || r.Delayed)){
-                    status="Проверьте VPN";
-                    if(r.Handshake==0 && r.Routes) wg="Сервер не ответил за 25 с";
+                    status=Locale.Tr("Check VPN");
+                    if(r.Handshake==0 && r.Routes) wg=Locale.Tr("No response after 25 seconds");
                     alert=hint;
                 }
-                note="При включении отключит VPN";
+                note=Locale.Tr("Switching will disconnect VPN");
             } else if(r.External) {
-                status=r.ExternalOn?"Работает net-merge":"net-merge на паузе";
+                status=r.ExternalOn?Locale.Tr("net-merge active"):Locale.Tr("net-merge paused");
                 accent=Amber;
-                hint="Показаны данные net-merge. При выборе режима FlowMerge предложит закрыть его.";
+                hint=Locale.Tr("Showing net-merge data. Choose a mode to switch to FlowMerge.");
             } else if(merge && r.Standby){
-                status=active>=2?"Возобновление":"Автопауза";
+                status=active>=2?Locale.Tr("Resuming"):Locale.Tr("On standby");
                 accent=Amber;
-                hint=active>=2?"Каналы снова доступны. Проверяем стабильность перед включением объединения.":
-                    "Ожидаем второй канал. Сейчас трафик идёт напрямую. Объединение возобновится автоматически.";
+                hint=active>=2?Locale.Tr("Links are back. Checking their stability before resuming."):
+                    Locale.Tr("Waiting for a second link. Traffic goes directly until balancing resumes.");
             } else if(merge){
-                status=active>=2?"Сети объединены":active==1?"Один канал":"Проверка каналов";
+                status=active>=2?Locale.Tr("Balancing active"):active==1?Locale.Tr("One link"):Locale.Tr("Checking links");
                 accent=active>=2?Mint:Amber;
-                hint=active>=2?"Новые соединения распределяются по нагрузке и скорости каналов.":active==1?
-                    "Работает один канал. Когда появится второй, новые соединения начнут распределяться.":"Проверяем доступ в интернет. Если сеть не отвечает, отключите объединение.";
+                hint=active>=2?Locale.Tr("New connections are distributed by link speed and current load."):active==1?
+                    Locale.Tr("Only one link is available. Balancing resumes when another link comes online."):Locale.Tr("Checking internet access. If the network stops responding, turn off balancing.");
             } else {
-                status="Режимы выключены";
-                hint="Объединение ускоряет параллельные загрузки. Для всего трафика через VPN выберите WireGuard.";
+                status=Locale.Tr("Direct connection");
+                hint=Locale.Tr("Combine independent links for parallel downloads or use WireGuard for a full tunnel.");
             }
             if(!String.IsNullOrEmpty(r.Warning)){
-                hint=alert=r.Warning;
-                accent=Red;status="Проверьте сеть";
+                hint=alert=Locale.Error(r.Warning);
+                accent=Red;status=Locale.Tr("Check network");
             }
             if(tray!=null){
                 tray.Text="FlowMerge • "+status;
-                if(alert!="" && lastAlert!=alert)tray.ShowBalloonTip(6000,"FlowMerge",alert,Forms.ToolTipIcon.Warning);
+                if(!repaint && alert!="" && lastAlert!=alert)tray.ShowBalloonTip(6000,"FlowMerge",alert,Forms.ToolTipIcon.Warning);
             }
             lastAlert=alert;
             Text("Status").Text=status;
@@ -93,13 +93,16 @@ namespace FlowMerge {
             View<Ellipse>("Led").Fill=accent;
             Text("MergeNote").Text=note;
             Text("VPNNote").Text=wg;
-            Text("Profile").Text=r.Profile?r.Endpoint:"Нет профиля";
-            Text("Profile").ToolTip=r.Profile?"Сервер WireGuard  •  "+r.Endpoint:"Импортируйте конфигурацию .conf";
+            Text("Profile").Text=r.Profile?(concealed?Locale.Tr("Profile saved"):r.Endpoint):Locale.Tr("No profile");
+            Text("Profile").ToolTip=concealed?null:r.Profile?Locale.Tr("WireGuard server  •  ")+r.Endpoint:Locale.Tr("Import a WireGuard .conf file");
+            View<Border>("MergeCard").BorderBrush=merge?MergeEdge:Divider;
+            View<Border>("VPNCard").BorderBrush=vpn?VpnEdge:Divider;
+            View<Border>("StatusBadge").Background=accent==Mint?GreenTint:accent==Amber?AmberTint:accent==Red?RedTint:NeutralTint;
             bool waiting=busy && !String.IsNullOrEmpty(task);
             Text("Hint").Text=waiting?task:hint;
             Text("Hint").Foreground=waiting?Soft:alert!=""?Red:accent==Amber?Amber:Soft;
-            Btn("Merge").Content=merge?(r.Standby?"Остановить ожидание":"Остановить объединение"):vpn && r.Resume?"Вернуть объединение":"Объединить сети";
-            Btn("VPN").Content=vpn?"Отключить VPN":r.Profile?"Включить VPN":"Добавить профиль VPN";
+            Btn("Merge").Content=merge?(r.Standby?Locale.Tr("Stop standby"):Locale.Tr("Stop balancing")):vpn && r.Resume?Locale.Tr("Resume balancing"):Locale.Tr("Combine links");
+            Btn("VPN").Content=vpn?Locale.Tr("Disconnect VPN"):r.Profile?Locale.Tr("Connect VPN"):Locale.Tr("Add VPN profile");
             Btn("Import").IsEnabled=!busy && !vpn;
             Btn("Game").IsEnabled=!busy && !vpn;
             Btn("VPN").IsEnabled=Btn("Merge").IsEnabled=!busy;
@@ -107,20 +110,27 @@ namespace FlowMerge {
             var knob=View<Ellipse>("Thumb");
             knob.Fill=r.Game?Dark:Primary;
             knob.HorizontalAlignment=r.Game?HorizontalAlignment.Right:HorizontalAlignment.Left;
-            if(r.Reply=="import" && String.IsNullOrEmpty(r.Error)) MessageBox.Show(win,"Профиль сохранён в этой учётной записи Windows.","FlowMerge");
+            if(repaint)return;
+            if(r.Reply=="import" && String.IsNullOrEmpty(r.Error)) MessageBox.Show(win,Locale.Tr("Profile saved for this Windows account."),"FlowMerge");
             if(!String.IsNullOrEmpty(r.Error)){
                 if(hidden)Restore();
                 if(r.Reply=="quit"){
-                    if(Ask(r.Error+"\n\nНе удалось подтвердить отключение VPN. Закрыть только панель? Туннель может остаться активным.")){
+                    if(Ask(Locale.Error(r.Error)+Locale.Tr("\n\nCould not confirm VPN shutdown. Close only the dashboard? The tunnel may remain active."))){
                         done=true;
                         win.Close();
                     }
                     return;
                 }
-                MessageBox.Show(win,r.Error,"FlowMerge",MessageBoxButton.OK,MessageBoxImage.Warning);
+                MessageBox.Show(win,Locale.Error(r.Error),"FlowMerge",MessageBoxButton.OK,MessageBoxImage.Warning);
             }
         }
+        static readonly Brush MergeEdge=BrushOf("#377662"), VpnEdge=BrushOf("#66639C"),
+            GreenTint=BrushOf("#153630"), AmberTint=BrushOf("#3B3025"), RedTint=BrushOf("#41252B"),
+            NeutralTint=BrushOf("#252C38");
         sealed class LinkRow {
+            public Border Share;
+            public TextBlock Percent;
+            public System.Windows.Shapes.Path Icon;
             public TextBlock Name,Address,State,Flows,Down,Up;
             public Ellipse Dot;
         }
@@ -135,9 +145,14 @@ namespace FlowMerge {
         LinkRow MakeRow(StackPanel container){
             var row=new LinkRow();
             var g=new Grid();
-            foreach(int w in new[]{238,134,148,145,140})
+            foreach(int w in new[]{238,126,160,107,147,146})
                 g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(w)});
-            var namePanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
+            row.Icon=new System.Windows.Shapes.Path{Stroke=Soft,StrokeThickness=1.5,
+                VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,
+                StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
+            g.Children.Add(new Border{Child=row.Icon,Width=36,Height=36,HorizontalAlignment=HorizontalAlignment.Left,
+                Background=NeutralTint,CornerRadius=new CornerRadius(10)});
+            var namePanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(48,0,14,0)};
             g.Children.Add(namePanel);
             row.Name=Cell(namePanel,0,14,Primary,false);
             row.Name.FontWeight=FontWeights.SemiBold;
@@ -147,36 +162,55 @@ namespace FlowMerge {
             row.Dot=new Ellipse{Width=7,Height=7,Margin=new Thickness(0,2,8,0)};
             state.Children.Add(row.Dot);
             row.State=Cell(state,0,13,Primary,false);
-            row.Flows=Cell(g,2,14,Primary,true);
-            row.Down=Cell(g,3,14,Mint,true);
-            row.Up=Cell(g,4,14,Iris,true);
-            var border=new Border{Height=52,BorderThickness=new Thickness(0,1,0,0),BorderBrush=Divider,Child=g,Tag=row};
+            var meter=new Grid{Width=136,HorizontalAlignment=HorizontalAlignment.Left};
+            Grid.SetColumn(meter,2);g.Children.Add(meter);
+            var track=new Border{Background=TrackOff,Height=5,Width=85,CornerRadius=new CornerRadius(3),
+                HorizontalAlignment=HorizontalAlignment.Left};
+            meter.Children.Add(track);
+            row.Share=new Border{Height=5,Width=0,CornerRadius=new CornerRadius(3),
+                HorizontalAlignment=HorizontalAlignment.Left,Background=Mint};
+            meter.Children.Add(row.Share);
+            row.Percent=Cell(meter,0,12,Soft,true);
+            row.Flows=Cell(g,3,14,Primary,true);
+            row.Down=Cell(g,4,14,Mint,true);
+            row.Up=Cell(g,5,14,Iris,true);
+            var border=new Border{Height=60,BorderThickness=new Thickness(0,1,0,0),BorderBrush=Divider,Child=g,Tag=row};
             container.Children.Add(border);
             return row;
         }
+        static readonly Geometry Wired=Geometry.Parse("M1,2 H19 V14 H1 Z M10,14 V18 M6,18 H14 M5,7 H7 V5 H13 V7 H15 V11 H5 Z"),
+            Wifi=Geometry.Parse("M0,5 Q10,-3 20,5 M3,9 Q10,3 17,9 M6.5,12.5 Q10,9.5 13.5,12.5 M9.5,16 H10.5"),
+            Mobile=Geometry.Parse("M3,1 H13 Q15,1 15,3 V19 Q15,21 13,21 H3 Q1,21 1,19 V3 Q1,1 3,1 Z M6,18 H10");
         void RenderLinks(Link[] all,bool stats){
             var panel=View<StackPanel>("Links");
             if(all.Length==0){
                 panel.Children.Clear();
                 var empty=Cell(panel,0,14,Soft,false);
-                empty.Text="Нет подключений с основным шлюзом. Подключите Ethernet, Wi-Fi или телефон.";
+                empty.Text=Locale.Tr("No adapters with a default gateway. Connect Ethernet, Wi-Fi or a phone.");
                 empty.Margin=new Thickness(0,20,0,0);
                 return;
             }
             if(panel.Children.Count>0 && !(panel.Children[0] is Border)) panel.Children.Clear();
             while(panel.Children.Count>all.Length)panel.Children.RemoveAt(panel.Children.Count-1);
+            double total=all.Sum(n=>n.LinkIn+n.LinkOut);
             for(int i=0;i<all.Length;i++){
                 Link link=all[i];
                 LinkRow row=i==panel.Children.Count?MakeRow(panel):(LinkRow)((Border)panel.Children[i]).Tag;
                 row.Name.Text=link.Name;
                 row.Name.ToolTip=link.Name;
-                row.Address.Text=String.IsNullOrEmpty(link.IP)?link.IP6:link.IP;
-                row.Address.ToolTip=(link.IP+" "+link.IP6).Trim();
+                row.Icon.Data=link.Phone?Mobile:link.Name.IndexOf("Wi-Fi",StringComparison.OrdinalIgnoreCase)>=0 ||
+                    link.Name.IndexOf("WLAN",StringComparison.OrdinalIgnoreCase)>=0?Wifi:Wired;
+                double fraction=total>0?Math.Min(1,Math.Max(0,(link.LinkIn+link.LinkOut)/total)):0;
+                row.Percent.Text=total>0?Math.Round(fraction*100).ToString(culture)+"%":"—";
+                row.Share.Width=85*fraction;
+                row.Share.Background=i%2==0?Mint:Iris;
+                row.Address.Text=concealed?"•••.•••.•••.•••":String.IsNullOrEmpty(link.IP)?link.IP6:link.IP;
+                row.Address.ToolTip=concealed?null:(link.IP+" "+link.IP6).Trim();
                 bool ok=link.State=="up" || link.State6=="up";
                 bool check=link.State=="checking" || link.State6=="checking";
-                row.State.Text=!stats?"Подключён":ok?"В сети":check?"Проверка":"Нет сети";
+                row.State.Text=!stats?Locale.Tr("Connected"):ok?Locale.Tr("Online"):check?Locale.Tr("Checking"):Locale.Tr("Offline");
                 row.Dot.Fill=!stats?Iris:ok?Mint:check?Amber:Red;
-                row.Flows.Text=stats?link.Active.ToString("N0",ru):"—";
+                row.Flows.Text=stats?link.Active.ToString("N0",culture):"—";
                 row.Down.Text=Format(link.LinkIn*8e-6);
                 row.Up.Text=Format(link.LinkOut*8e-6);
             }

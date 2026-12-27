@@ -13,14 +13,29 @@ namespace FlowMerge
         private readonly double[] inbound = new double[Seconds + 1];
         private readonly double[] outbound = new double[Seconds + 1];
         private int count;
+        private int interval=Seconds;
+        private double? inspect;
+        public int Interval {
+            get{return interval;}
+            set{
+                if(value!=15 && value!=30 && value!=60)throw new ArgumentOutOfRangeException("value");
+                interval=value;inspect=null;InvalidateVisual();
+            }
+        }
+        public SpeedPlot(){
+            MouseMove+=delegate(object sender,System.Windows.Input.MouseEventArgs e){
+                inspect=e.GetPosition(this).X;InvalidateVisual();
+            };
+            MouseLeave+=delegate{inspect=null;InvalidateVisual();};
+        }
 
-        private static readonly Color Mint = Color.FromRgb(0x50, 0xE3, 0xB0);
-        private static readonly Color Iris = Color.FromRgb(0x92, 0xA3, 0xFF);
+        private static readonly Color Mint = Color.FromRgb(0x52, 0xE4, 0xB7);
+        private static readonly Color Iris = Color.FromRgb(0xAB, 0xA5, 0xFF);
         private static readonly Brush TickBrush = new SolidColorBrush(Color.FromRgb(0x91, 0xA1, 0xB7));
         private static readonly Brush UnderDot = new SolidColorBrush(Color.FromRgb(0x14, 0x1F, 0x30));
         private static readonly Typeface LabelFace = new Typeface("Segoe UI");
-        private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
-        private static readonly string[] Times = { "−60 с", "−45", "−30", "−15", "Сейчас" };
+        private static CultureInfo Culture {get{return Locale.Culture;}}
+        private int First { get{return Math.Max(Seconds-interval,Seconds+1-count);} }
         private static readonly double[] NiceSteps = { 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 };
 
         public void Push(double downMbps, double upMbps)
@@ -51,7 +66,7 @@ namespace FlowMerge
         private double ScaleStep(int rows)
         {
             double peak = 0;
-            for (int i = Seconds + 1 - count; i <= Seconds; i++)
+            for (int i = First; i <= Seconds; i++)
                 peak = Math.Max(peak, Math.Max(inbound[i], outbound[i]));
             double raw = peak == 0 ? 1.0 / rows : Math.Max(0.005, peak * 1.04 / rows);
             double basis = Math.Pow(10, Math.Floor(Math.Log10(raw)));
@@ -63,13 +78,14 @@ namespace FlowMerge
 
         private FormattedText Label(string value)
         {
-            return new FormattedText(value, Russian, FlowDirection.LeftToRight,
+            return new FormattedText(value, Culture, FlowDirection.LeftToRight,
                 LabelFace, 11, TickBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         }
 
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc);
+            dc.DrawRectangle(Brushes.Transparent,null,new Rect(RenderSize));
             if (ActualWidth < 190 || ActualHeight < 60)
                 return;
 
@@ -81,7 +97,7 @@ namespace FlowMerge
             double textWidth = 24;
             for (int i = 0; i <= rows; i++)
             {
-                labels[i] = Label((i * step).ToString(format, Russian));
+                labels[i] = Label((i * step).ToString(format, Culture));
                 textWidth = Math.Max(textWidth, labels[i].Width);
             }
 
@@ -99,10 +115,11 @@ namespace FlowMerge
                 dc.DrawLine(guide, new Point(left, y), new Point(right, y));
                 dc.DrawText(labels[i], new Point(ActualWidth - labels[i].Width - 1, y - labels[i].Height / 2));
             }
-            for (int i = 0; i < Times.Length; i++)
+            int ticks=interval==60?4:3;
+            for (int i = 0; i <= ticks; i++)
             {
-                FormattedText label = Label(Times[i]);
-                double x = left + width * i / 4;
+                FormattedText label = Label(i==ticks ? Locale.Tr("Now") : "−"+(interval-i*interval/ticks)+Locale.Tr("s"));
+                double x = left + width * i / ticks;
                 x = Math.Max(0, Math.Min(right - label.Width + 1, x - label.Width / 2));
                 dc.DrawText(label, new Point(x, ActualHeight - label.Height));
             }
@@ -114,15 +131,33 @@ namespace FlowMerge
             Point send = Series(dc, outbound, bounds, max, Iris);
             Dot(dc, receive, Mint);
             Dot(dc, send, Iris);
+            if(inspect.HasValue) Inspect(dc,bounds,max);
+        }
+
+        private void Inspect(DrawingContext dc,Rect chart,double max){
+            double dx=chart.Width/interval;
+            int i=Seconds-(int)Math.Round((chart.Right-inspect.Value)/dx);
+            if(i<First || i>Seconds)return;
+            double x=chart.Right-(Seconds-i)*dx;
+            dc.DrawLine(new Pen(TickBrush,1),new Point(x,chart.Top),new Point(x,chart.Bottom));
+            Dot(dc,new Point(x,chart.Bottom-inbound[i]*chart.Height/max),Mint);
+            Dot(dc,new Point(x,chart.Bottom-outbound[i]*chart.Height/max),Iris);
+            string when=i==Seconds?Locale.Tr("Now"):"−"+(Seconds-i)+Locale.Tr("s");
+            string label=String.Format(Culture,"{0}    ↓ {1:0.00}    ↑ {2:0.00}  {3}",when,inbound[i],outbound[i],Locale.Tr("Mbps"));
+            var text=new FormattedText(label,Culture,FlowDirection.LeftToRight,LabelFace,12,
+                Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            var p=new Point(x>chart.Left+chart.Width/2?x-text.Width-32:x+12,chart.Top+4);
+            dc.DrawRoundedRectangle(UnderDot,new Pen(TickBrush,.7),new Rect(p,new Size(text.Width+20,32)),7,7);
+            dc.DrawText(text,new Point(p.X+10,p.Y+7));
         }
 
         private Point Series(DrawingContext dc, double[] samples, Rect chart, double max, Color color)
         {
-            int first = Seconds + 1 - count;
+            int first = First;
             var stroke = new StreamGeometry();
             var area = new StreamGeometry();
-            double dx = chart.Width / Seconds;
-            Point last = new Point(chart.Left + first * dx, chart.Bottom - samples[first] / max * chart.Height);
+            double dx = chart.Width / interval;
+            Point last = new Point(chart.Right - (Seconds-first) * dx, chart.Bottom - samples[first] / max * chart.Height);
             if (first == Seconds)
                 return last;
             using (StreamGeometryContext line = stroke.Open())
@@ -133,7 +168,7 @@ namespace FlowMerge
                 fill.LineTo(last, false, false);
                 for (int i = first + 1; i <= Seconds; i++)
                 {
-                    var next = new Point(chart.Left + i * dx, chart.Bottom - samples[i] / max * chart.Height);
+                    var next = new Point(chart.Right - (Seconds-i) * dx, chart.Bottom - samples[i] / max * chart.Height);
                     // Both controls are inside this interval, so peaks never exceed the readings.
                     var a = new Point(last.X + dx * 0.36, last.Y);
                     var b = new Point(next.X - dx * 0.36, next.Y);

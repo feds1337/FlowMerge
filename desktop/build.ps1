@@ -56,12 +56,12 @@ namespace FlowMerge { internal static class ReleaseInfo { public const string Ve
     $opts=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/win32icon:desktop\FlowMerge.ico',
         '/r:System.Xaml.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
         "/r:$net\WPF\WindowsBase.dll","/r:$net\WPF\PresentationCore.dll","/r:$net\WPF\PresentationFramework.dll")
-    foreach($file in @('desktop\Panel.xaml','desktop\FlowMerge.ico','dist\FlowCore.exe','dist\wintun.dll','dist\wintun-LICENSE.txt','LICENSE','THIRD-PARTY-NOTICES.md','dist\Component-Licenses.txt')){
+    foreach($file in @('desktop\Panel.xaml','desktop\ru.json','desktop\FlowMerge.ico','dist\FlowCore.exe','dist\wintun.dll','dist\wintun-LICENSE.txt','LICENSE','THIRD-PARTY-NOTICES.md','dist\Component-Licenses.txt')){
         $opts+='/resource:'+$file+','+[IO.Path]::GetFileName($file)
     }
     if($Preview){$opts+=@('/define:PREVIEW','/target:exe','/out:dist\Preview.exe')}
     else{$opts+=@('/target:winexe','/win32manifest:desktop\FlowMerge.manifest','/out:dist\FlowMerge.exe')}
-    & "$net\csc.exe" @opts desktop\App.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
+    & "$net\csc.exe" @opts desktop\App.cs desktop\Locale.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
     if($LASTEXITCODE){throw 'Panel build failed'}
     if($Preview){
         & .\dist\Preview.exe
