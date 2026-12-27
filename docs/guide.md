@@ -12,11 +12,18 @@ Close any running copy of FlowMerge. Run the MSI, optionally select **Add a desk
 
 Already using a standalone copy? Exit the old copy, install the MSI and launch from Start under the same Windows account. Your saved profile stays in place. The MSI leaves standalone copies in their original locations. Use the Start menu shortcut from now on.
 
-Administrator access is required to manage routes and services. **Minimize** keeps the program running in the system tray. Select its tray icon to restore the window. **Close** asks before disconnecting an active mode and exiting.
+Administrator access is required to manage routes and services. **Minimize** keeps the program running in the system tray. Select its tray icon to restore the window. By default, **Close** asks before disconnecting an active mode and exiting.
+
+## Appearance
+
+Press **Ctrl+,** or select **Settings** in the title bar or tray menu. The drawer opens on the right. Changes apply immediately and are saved for your Windows account. Press **Esc** to close the drawer.
+
+- **Transparency** lets the desktop show through the dark background. The background is opaque by default.
+- **Animations** controls transitions in panels, switches, the time range selector and the live chart. Motion stops when you hide the window. FlowMerge respects the Windows reduced motion setting.
+
+These controls work independently. For example, you can keep the translucent panels and turn off motion.
 
 ## Startup and tray settings
-
-Open **Settings** in the title bar, right-click the tray icon and select **Settings**, or press **Ctrl+,**. Changes apply immediately for your Windows account. Press **Esc** to close the panel.
 
 | Option | Behavior |
 | --- | --- |
@@ -33,7 +40,7 @@ If startup is enabled but Windows has disabled the entry, check **Settings → A
 
 ## Verify the signature
 
-The 1.3.0 installer, application and worker have SHA-256 Authenticode signatures with DigiCert timestamps. The project uses a self-signed certificate. Windows does not automatically trust this publisher, and SmartScreen can still show a warning. The timestamp confirms when the file was signed. It does not certify the publisher's identity.
+The 1.4.0 installer, application and worker have SHA-256 Authenticode signatures with DigiCert timestamps. The project uses a self-signed certificate. Windows does not automatically trust this publisher, and SmartScreen can still show a warning. The timestamp confirms when the file was signed. It does not certify the publisher's identity.
 
 Use PowerShell 7 in the download directory to inspect the public certificate.
 
@@ -43,7 +50,7 @@ $signature.SignerCertificate.GetCertHashString('SHA256')
 $signature.TimeStamperCertificate.Subject
 ```
 
-The expected **certificate** SHA-256 fingerprint for 1.3.0 is `3780C4EF2FBA165CD868E566EE3C3FDDF805256FE583FF5D7D621C3895E47DFA`. Also compare the **file** checksum with the matching release. Do not install the project certificate as a trusted root or disable Windows security checks.
+The expected **certificate** SHA-256 fingerprint for 1.3.0 and 1.4.0 is `3780C4EF2FBA165CD868E566EE3C3FDDF805256FE583FF5D7D621C3895E47DFA`. Also compare the **file** checksum with the matching release. Do not install the project certificate as a trusted root or disable Windows security checks.
 
 ## Combine two connections
 
@@ -64,7 +71,9 @@ With fewer than two usable links, the engine waits for 12 quiet samples before p
 
 ### Reading the numbers
 
-The graph samples physical adapter counters once a second and includes traffic from other apps. The graph and adapter table use Mbps. Large totals switch to Gbps. **Connections** counts flows handled by the balancer. **Traffic share** uses each adapter’s current download plus upload divided by the combined rate. A dash means there is no traffic to divide or no applicable connection count.
+The solid line shows download speed and the dashed line shows upload speed. Choose **15s**, **30s** or **60s** to change the time range. The graph samples physical adapter counters once a second and includes traffic from other apps. Each new sample briefly scrolls into view. Hover over a point to read the recorded download and upload rates for that second.
+
+The graph and adapter table use Mbps. Large totals switch to Gbps. **Connections** counts flows handled by the balancer. **Traffic share** uses each adapter’s current download plus upload divided by the combined rate. A dash means there is no traffic to divide or no applicable connection count.
 
 **Hide IPs** masks the adapter addresses, their tooltips and the server endpoint on the main panel. Adapter names remain visible. Review the screen before sharing it. The privacy setting and interface language are saved for this Windows user.
 
