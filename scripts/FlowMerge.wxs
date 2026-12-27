@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="FlowMerge" Version="$(var.Version)" Language="1033"
+           Manufacturer="feds1337" UpgradeCode="97FB6E56-343F-4241-85C4-9250B18192F1">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="FlowMerge for Windows x64" Comments="Multi-link load balancing and WireGuard"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FlowMerge is already installed." Schedule="afterInstallInitialize"/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+    <Property Id="ARPPRODUCTICON" Value="Flow.ico"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/$(var.Repo)"/>
+    <Property Id="ARPHELPLINK" Value="https://github.com/$(var.Repo)/blob/main/docs/guide.md"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="DESKTOPSHORTCUT" Secure="yes"/>
+    <Property Id="OSBUILD">
+      <RegistrySearch Id="WindowsBuild" Type="raw" Root="HKLM" Win64="yes" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber"/>
+    </Property>
+    <Property Id="NET48">
+      <RegistrySearch Id="FrameworkRelease" Type="raw" Root="HKLM" Win64="yes"
+          Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release"/>
+    </Property>
+    <Condition Message="FlowMerge requires Windows 10 or later (x64) and .NET Framework 4.8.">
+      Installed OR (VersionNT64 AND OSBUILD &gt;= 10240 AND NET48 &gt;= "#528040")
+    </Condition>
+    <Icon Id="Flow.ico" SourceFile="desktop\FlowMerge.ico"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="FlowMerge">
+          <Directory Id="WORKERDIR" Name="$(var.Worker)"/>
+          <Component Id="Application" Guid="B13BF01E-34D8-462C-8610-51F311BBE3AB" Win64="yes">
+            <File Id="AppFile" Source="dist\FlowMerge.exe" KeyPath="yes"/>
+            <Shortcut Id="MenuLink" Name="FlowMerge" Directory="ProgramMenuFolder"
+                      WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="Flow.ico"/>
+            <RemoveFile Id="Worker" Name="FlowCore.exe" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFile Id="Driver" Name="wintun.dll" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFile Id="DriverLicense" Name="wintun-LICENSE.txt" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFile Id="ProjectLicense" Name="LICENSE" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFile Id="ComponentLicenses" Name="Component-Licenses.txt" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFile Id="ThirdParty" Name="THIRD-PARTY-NOTICES.md" Directory="WORKERDIR" On="uninstall"/>
+            <RemoveFolder Id="RemoveWorker" Directory="WORKERDIR" On="uninstall"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="DesktopFolder">
+          <Component Id="DesktopLink" Guid="A220C4A2-4B85-4729-8A4F-B42605DD4673" Win64="yes">
+
+            <RegistryValue Root="HKCU" Key="Software\FlowMerge" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes"/>
+            <Shortcut Id="DesktopShortcut" Name="FlowMerge" Directory="DesktopFolder"
+                      WorkingDirectory="INSTALLFOLDER" Target="[INSTALLFOLDER]FlowMerge.exe" Icon="Flow.ico"/>
+          </Component>
+      </Directory>
+    </Directory>
+    <Property Id="KEEPICON" Secure="yes">
+      <RegistrySearch Id="OldShortcut" Type="raw" Root="HKCU" Win64="yes" Key="Software\FlowMerge" Name="DesktopShortcut"/>
+    </Property>
+    <Feature Id="Dashboard" Title="FlowMerge" Level="1" Absent="disallow">
+      <ComponentRef Id="Application"/>
+    </Feature>
+    <Feature Id="DesktopFeature" Title="Desktop shortcut" Level="2">
+      <ComponentRef Id="DesktopLink"/>
+    </Feature>
+    <Binary Id="FlowHeader" SourceFile="dist\setup\header.bmp"/>
+    <WixVariable Id="WixUIDialogBmp" Value="dist\setup\side.bmp"/>
+    <WixVariable Id="WixUIBannerBmp" Value="dist\setup\banner.bmp"/>
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes"/>
+      <TextStyle Id="FlowTitle" FaceName="Segoe UI" Size="14" Bold="yes"/>
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
+      <Property Id="WixUI_Mode" Value="Minimal"/>
+      <Dialog Id="FlowWelcome" Width="370" Height="270" Title="FlowMerge Setup">
+        <Control Id="Art" Type="Bitmap" X="0" Y="0" Width="370" Height="77" Text="FlowHeader" TabSkip="yes"/>
+        <Control Id="Title" Type="Text" X="20" Y="89" Width="336" Height="24" Text="{\FlowTitle}Install FlowMerge [ProductVersion]"/>
+        <Control Id="Location" Type="Text" X="20" Y="121" Width="330" Height="32"
+                 Text="Setup adds FlowMerge to the Start menu for all users and installs it in [INSTALLFOLDER]"/>
+        <Control Id="Note" Type="Text" X="20" Y="156" Width="330" Height="36"
+                 Text="Close FlowMerge before continuing. Setup leaves your network settings and existing profiles unchanged. VPN mode requires WireGuard for Windows."/>
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="204" Width="320" Height="17"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Add a desktop shortcut">
+          <Condition Action="hide">KEEPICON</Condition>
+        </Control>
+        <Control Id="Divider" Type="Line" X="0" Y="233" Width="370" Height="1"/>
+        <Control Id="Install" Type="PushButton" X="207" Y="242" Width="78" Height="19" Text="&amp;Install" Default="yes" ElevationShield="yes">
+          <Publish Event="AddLocal" Value="DesktopFeature" Order="1">DESKTOPSHORTCUT = "1" OR KEEPICON</Publish>
+          <Publish Event="EndDialog" Order="2" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="291" Y="242" Width="63" Height="19" Text="Cancel" Cancel="yes">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+      <DialogRef Id="ErrorDlg"/><DialogRef Id="FatalError"/><DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/><DialogRef Id="PrepareDlg"/><DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ResumeDlg"/><DialogRef Id="UserExit"/><DialogRef Id="CancelDlg"/>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <InstallUISequence>
+        <Show Dialog="FlowWelcome" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common"/>
+  </Product>
+</Wix>

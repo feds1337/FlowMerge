@@ -22,9 +22,13 @@ try {
     & .\desktop\build.ps1 -Test
     $vi = (Get-Item dist/FlowMerge.exe).VersionInfo
     if($vi.FileVersion -ne "$v.0" -or $vi.ProductName -ne 'FlowMerge'){throw 'Unexpected EXE metadata.'}
+    & .\scripts\installer.ps1
     go run ./cmd/flow-sign sign -repo $repo -version $v -dir dist
     if($LASTEXITCODE){throw 'Signing failed.'}
-    $assets = @("dist/FlowMerge.exe","dist/flowmerge.json","dist/flowmerge.sig","dist/SHA256SUMS.txt")
+    $msi = "dist/FlowMerge-Setup-x64.msi"
+    $line = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLowerInvariant() + "  FlowMerge-Setup-x64.msi" + [char]10
+    [IO.File]::AppendAllText((Join-Path (Get-Location) 'dist/SHA256SUMS.txt'),$line,[Text.UTF8Encoding]::new($false))
+    $assets = @($msi,"dist/FlowMerge.exe","dist/flowmerge.json","dist/flowmerge.sig","dist/SHA256SUMS.txt")
     if($Publish){
         & $GitHubCli release create "v$v" --target $commit --repo $repo --title "FlowMerge $v | Windows x64" --notes-file docs/release.md --latest @assets
         if($LASTEXITCODE){throw 'Release creation failed. No existing release will be overwritten.'}
