@@ -1,4 +1,7 @@
-param([switch]$Preview,[string]$WintunDirectory,[switch]$Test)
+param(
+    [switch]$Preview,[string]$WintunDirectory,[switch]$Test,
+    [string]$CertificateThumbprint,[string]$SignTool="signtool.exe",[switch]$AllowSelfSigned
+)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
@@ -25,6 +28,8 @@ namespace FlowMerge { internal static class ReleaseInfo { public const string Ve
     }
     go build -buildvcs=false -trimpath -ldflags $flags -o dist\FlowCore.exe ./cmd/flow
     if($LASTEXITCODE){throw 'core build failed'}
+    $signing=@{CertificateThumbprint=$CertificateThumbprint; SignTool=$SignTool; AllowSelfSigned=$AllowSelfSigned}
+    if($CertificateThumbprint -and !$Preview){& .\scripts\sign-windows.ps1 @signing -Artifact 'FlowCore.exe'}
     if(!$WintunDirectory){
         $WintunDirectory=Join-Path $env:ProgramFiles 'net-merge'
         if(!(Test-Path -LiteralPath (Join-Path $WintunDirectory 'wintun.dll'))){
@@ -61,8 +66,9 @@ namespace FlowMerge { internal static class ReleaseInfo { public const string Ve
     }
     if($Preview){$opts+=@('/define:PREVIEW','/target:exe','/out:dist\Preview.exe')}
     else{$opts+=@('/target:winexe','/win32manifest:desktop\FlowMerge.manifest','/out:dist\FlowMerge.exe')}
-    & "$net\csc.exe" @opts desktop\App.cs desktop\Locale.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
+    & "$net\csc.exe" @opts desktop\App.cs desktop\Settings.cs desktop\Locale.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
     if($LASTEXITCODE){throw 'Panel build failed'}
+    if($CertificateThumbprint -and !$Preview){& .\scripts\sign-windows.ps1 @signing -Artifact 'FlowMerge.exe'}
     if($Preview){
         & .\dist\Preview.exe
         if($LASTEXITCODE){throw 'Panel test failed'}

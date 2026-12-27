@@ -97,9 +97,9 @@ namespace FlowMerge {
             };
             foreach(int seconds in new[]{15,30,60}){
                 int interval=seconds;
-                Btn("Range"+seconds).Click+=delegate{SelectRange(interval);};
+                Btn("Range"+seconds).Click+=delegate{SelectRange(interval);SavePref("GraphSeconds",interval);};
             }
-            SelectRange(60);
+            SelectRange(SavedRange());
         }
         void SavePref(string key,object value){
 #if !PREVIEW
@@ -121,7 +121,8 @@ namespace FlowMerge {
             Btn("LocaleSwitch").ToolTip=Locale.Tr("Switch to Russian");
             if(tray!=null){
                 tray.ContextMenuStrip.Items[0].Text=Locale.Tr("Open FlowMerge");
-                tray.ContextMenuStrip.Items[1].Text=Locale.Tr("Quit");
+                tray.ContextMenuStrip.Items[1].Text=Locale.Tr("Settings");
+                tray.ContextMenuStrip.Items[2].Text=Locale.Tr("Quit");
             }
             Text("ChannelLabel").Text=Locale.Tr("Installed ")+ReleaseInfo.Version+"   ·   GitHub Releases";
 
@@ -134,6 +135,7 @@ namespace FlowMerge {
             RefreshPrivacy();
         }
         void RefreshPrivacy(){
+            RefreshSettings();
             Text("PrivacyText").Text=Locale.Tr(concealed?"Show IPs":"Hide IPs");
             View<System.Windows.Shapes.Path>("HiddenLine").Visibility=concealed?Visibility.Visible:Visibility.Collapsed;
             if(current!=null && !lost)Update(current,true);

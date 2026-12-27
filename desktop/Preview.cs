@@ -41,6 +41,29 @@ namespace FlowMerge {
                 plot.Push(i==60?200.3232:a,i==60?19.3624:18+7*Math.Sin(i*.45));
             }
             Capture(view,"merge");
+            if(!win.AllowsTransparency || View<System.Windows.Controls.Grid>("Frame").Clip.FillContains(new Point(1,1)))
+                throw new Exception("Unclipped window");
+            ShowSettings(true);
+            Capture(view,"settings");
+            if(!SettingsOpen || On("LoginToggle") || Toggle("TrayToggle").IsEnabled || On("CloseToggle"))throw new Exception("Settings defaults");
+            Toggle("DailyToggle").IsChecked=false;
+            Toggle("DailyToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(On("AutoUpdates") || Toggle("NotifyToggle").IsEnabled)throw new Exception("Daily off");
+            Toggle("AutoUpdates").IsChecked=true;
+            Toggle("AutoUpdates").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(!On("DailyToggle") || !Toggle("NotifyToggle").IsEnabled)throw new Exception("Daily on");
+            Toggle("LoginToggle").IsChecked=true;
+            Toggle("LoginToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Toggle("CloseToggle").IsChecked=true;
+            Toggle("CloseToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(!minimizeOnClose || (string)Btn("Close").ToolTip!="Minimize to tray")throw new Exception("Tray close");
+            if(!Toggle("TrayToggle").IsEnabled || !On("TrayToggle"))throw new Exception("Login dependency");
+            ShowSettings(false);
+            monitor=true;Update(r,true);
+            if(Text("Status").Text!="Monitoring" || Btn("Import").IsEnabled || Btn("Game").IsEnabled)throw new Exception("Login monitoring");
+            Capture(view,"startup");
+            monitor=false;Update(r,true);
+            if(!LoginCommand.EndsWith("\" --startup") || !SameEntry(LoginCommand) || SameEntry("unrelated.exe"))throw new Exception("Startup command");
             SelectRange(15);
             if(plot.Interval!=15)throw new Exception("Range selector");
             SelectRange(60);
@@ -57,6 +80,14 @@ namespace FlowMerge {
             var first=(LinkRow)((System.Windows.Controls.Border)View<System.Windows.Controls.StackPanel>("Links").Children[0]).Tag;
             if(first.Address.ToolTip!=null || first.Address.Text.Contains("192") || Text("Profile").Text.Contains("example"))throw new Exception("Privacy");
             Capture(view,"russian");
+            Toggle("HideToggle").IsChecked=false;
+            Toggle("HideToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(concealed || !Text("Profile").Text.Contains("example.org"))throw new Exception("Settings privacy");
+            Btn("Privacy").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            ShowSettings(true);
+            Capture(view,"settings-ru");
+            if(!On("HideToggle") || !On("DailyToggle") || !On("NotifyToggle"))throw new Exception("Settings synchronization");
+            ShowSettings(false);
             Locale.Russian=false;ApplyLanguage();
             SelectRange(60);concealed=false;RefreshPrivacy();
             r.Mode="vpn";r.Handshake=0;r.Routes=true;r.Resume=true;r.Game=false;
@@ -90,6 +121,11 @@ namespace FlowMerge {
             root.Measure(size);root.Arrange(new Rect(size));root.UpdateLayout();
             var bmp=new RenderTargetBitmap(2080,1456,192,192,PixelFormats.Pbgra32);
             bmp.Render(root);
+            byte[] pixels=new byte[4];
+            foreach(int x in new[]{0,bmp.PixelWidth-1})foreach(int y in new[]{0,bmp.PixelHeight-1}){
+                bmp.CopyPixels(new Int32Rect(x,y,1,1),pixels,4,0);
+                if(pixels[3]!=0)throw new Exception("Opaque corner on "+name);
+            }
             var file=new PngBitmapEncoder();
             file.Frames.Add(BitmapFrame.Create(bmp));
             using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png")))file.Save(stream);

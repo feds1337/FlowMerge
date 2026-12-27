@@ -123,8 +123,18 @@ namespace FlowMerge {
         T View<T>(string id) where T:FrameworkElement { return (T)win.FindName(id); }
         TextBlock Text(string id) {return View<TextBlock>(id);}
         Button Btn(string id){return View<Button>(id);}
-        [STAThread] static int Main(){
+        [STAThread] static int Main(string[] args){
 #if !PREVIEW
+            if(args.Length==1 && args[0]=="--remove-startup"){
+                try{if(SameEntry(LoginValue()))SetLogin(false);return 0;}catch{return 1;}
+            }
+            login=args.Length==1 && args[0]==startupArg;
+            monitor=login;
+            if(login && SessionOpen())return 0;
+            if(!login && !Admin()){
+                if(args.Length!=0)return 1;
+                return Elevate()?0:1;
+            }
             try {
                 if(LaunchAvailableUpdate())return 0;
             }catch(Exception ex){
@@ -137,10 +147,11 @@ namespace FlowMerge {
 #if PREVIEW
                 @"Local\FlowMerge-Preview",
 #else
-                @"Global\FlowMerge-Dashboard-1",
+                monitor ? monitorLock : dashboardLock,
 #endif
                 out created)){
                 if(!created) {
+                    if(login)return 0;
                     MessageBox.Show(Locale.Tr("FlowMerge is already open. Click its icon in the system tray."),"FlowMerge");
                     return 0;
                 }
@@ -179,13 +190,14 @@ namespace FlowMerge {
             View<Grid>("Top").MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
                 if(e.ButtonState==MouseButtonState.Pressed) win.DragMove();
             };
-            Btn("Merge").Click+=delegate { Act("merge"); };
-            Btn("VPN").Click+=delegate { Act("vpn"); };
-            Btn("Game").Click+=delegate { Send("game",false,!current.Game,null); };
-            Btn("Import").Click+=delegate { Import(); };
+            Btn("Merge").Click+=delegate { if(CanControl())Act("merge"); };
+            Btn("VPN").Click+=delegate { if(CanControl())Act("vpn"); };
+            Btn("Game").Click+=delegate { if(CanControl())Send("game",false,!current.Game,null); };
+            Btn("Import").Click+=delegate { if(CanControl())Import(); };
             Btn("Help").Click+=delegate { Help(); };
             ConfigureUpdates();
             Preferences();
+            ConfigureSettings();
             Btn("Close").Click+=delegate { win.Close(); };
             Btn("Min").Click+=delegate { Hide(); };
             win.StateChanged+=delegate { if(win.WindowState==WindowState.Minimized) Hide(); };
@@ -197,13 +209,17 @@ namespace FlowMerge {
             tray=new Forms.NotifyIcon{Icon=icon,Text="FlowMerge",Visible=true};
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add(Locale.Tr("Open FlowMerge"),null,delegate{Restore();});
-            menu.Items.Add(Locale.Tr("Quit"),null,delegate{Restore();win.Close();});
+            menu.Items.Add(Locale.Tr("Settings"),null,delegate{Restore();ShowSettings(true);});
+            menu.Items.Add(Locale.Tr("Quit"),null,delegate{ExitFromTray();});
             tray.ContextMenuStrip=menu;
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e){if(e.Button==Forms.MouseButtons.Left)Restore();};
             tray.BalloonTipClicked+=delegate{Restore();};
-            string folder=Payload.Unpack(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-            StartWorker(folder,"session");
-            win.ContentRendered+=delegate{StartAutoUpdates(folder);};
+            string folder=Payload.Unpack(WorkerRoot());
+            StartWorker(folder,monitor?"monitor":"session");
+            bool startHidden=login && On("TrayToggle");
+            hidden=startHidden;
+            gui.Startup+=delegate{StartAutoUpdates(folder);};
+            if(startHidden)return gui.Run();
             return gui.Run(win);
 #endif
         }
@@ -237,6 +253,7 @@ namespace FlowMerge {
             watchdog.Interval=TimeSpan.FromSeconds(2);
             watchdog.Tick+=delegate{
                 if(lost || done)return;
+                if(monitor && SessionOpen()){done=true;win.Close();return;}
                 if((DateTime.UtcNow-lastData).TotalSeconds>(busy?60:8)){
                     Text("Hint").Text=Locale.Tr("The engine is not responding. Check the network and WireGuard.");
                     Text("Hint").Foreground=Red;
@@ -280,6 +297,7 @@ namespace FlowMerge {
         void OnClosing(object sender,CancelEventArgs e){
             if(done || lost)return;
             e.Cancel=true;
+            if(minimizeOnClose && !forceExit && !closing){Hide();return;}
             if(busy || closing)return;
             if(installingUpdate){
                 MessageBox.Show(win,Locale.Tr("Wait for the installation to finish. You can minimize FlowMerge to the tray."),"FlowMerge");
@@ -346,7 +364,7 @@ namespace FlowMerge {
                 Locale.Tr("When only one link is available and traffic is low, balancing pauses. It resumes once a second link is stable.\n\n")+
                 Locale.Tr("Game mode steers new downloads away from an adapter carrying a game or a call when another link is available.\n\n")+
                 Locale.Tr("WireGuard pauses balancing and routes IPv4 and IPv6 through one VPN. Traffic may go directly during a switch or before confirmation. If the server is unreachable, disconnect the VPN to restore normal access.\n\n")+
-                Locale.Tr("The graph includes traffic from all apps on your physical adapters. Hover to inspect a sample. Minimize to keep the network running or close to quit.\n\n")+
+                Locale.Tr("The graph includes traffic from all apps on your physical adapters. Hover to inspect a sample. Minimize to keep the network running. Use Quit in the tray menu to exit.\n\n")+
                 "FlowMerge "+ReleaseInfo.Version+Locale.Tr("  •  Based on net-merge 0.4.7 (MIT)."),
                 Locale.Tr("How FlowMerge works"),MessageBoxButton.OK,MessageBoxImage.Information);
         }

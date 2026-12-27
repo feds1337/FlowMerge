@@ -79,6 +79,13 @@ namespace FlowMerge {
                 status=Locale.Tr("Direct connection");
                 hint=Locale.Tr("Combine independent links for parallel downloads or use WireGuard for a full tunnel.");
             }
+            if(monitor){
+                status=Locale.Tr("Monitoring");
+                hint=Locale.Tr("Read-only session. Enable controls to manage routing and VPN with administrator approval.");
+                note=Locale.Tr("Administrator access required");
+                wg=Locale.Tr("VPN status not checked");
+                accent=Iris;
+            }
             if(!String.IsNullOrEmpty(r.Warning)){
                 hint=alert=Locale.Error(r.Warning);
                 accent=Red;status=Locale.Tr("Check network");
@@ -106,6 +113,10 @@ namespace FlowMerge {
             Btn("Import").IsEnabled=!busy && !vpn;
             Btn("Game").IsEnabled=!busy && !vpn;
             Btn("VPN").IsEnabled=Btn("Merge").IsEnabled=!busy;
+            if(monitor){
+                Btn("VPN").Content=Btn("Merge").Content=Locale.Tr("Enable controls");
+                Btn("Game").IsEnabled=Btn("Import").IsEnabled=false;
+            }
             View<Border>("Track").Background=r.Game?Mint:TrackOff;
             var knob=View<Ellipse>("Thumb");
             knob.Fill=r.Game?Dark:Primary;

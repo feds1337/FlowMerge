@@ -54,7 +54,7 @@ namespace FlowMerge {
             string programs=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             string updates=Path.Combine(programs,"FlowMerge","Updates")+Path.DirectorySeparatorChar;
             if(!Directory.Exists(updates))return false;
-            string folder=Payload.Unpack(programs);
+            string folder=Payload.Unpack(WorkerRoot());
             var reply=QueryUpdate(folder,"lookup");
             if(String.IsNullOrEmpty(reply.Path))return false;
             string path=Path.GetFullPath(reply.Path);
@@ -66,7 +66,7 @@ namespace FlowMerge {
             if(version.FileVersion!=reply.Version+".0" || version.ProductName!="FlowMerge" ||
                 new Version(reply.Version)<=new Version(ReleaseInfo.Version))
                 throw new IOException(Locale.Tr("The file version differs from the signed version."));
-            using(var proc=Process.Start(new ProcessStartInfo(path){UseShellExecute=false,
+            using(var proc=Process.Start(new ProcessStartInfo(path,login?startupArg:""){UseShellExecute=false,
                     WorkingDirectory=Path.GetDirectoryName(path)})){
                 return proc!=null;
             }
@@ -76,11 +76,10 @@ namespace FlowMerge {
             Text("BuildNumber").Text="FlowMerge  v"+ReleaseInfo.Version;
             Text("ChannelLabel").Text=Locale.Tr("Installed ")+ReleaseInfo.Version+"   ·   GitHub Releases";
             var auto=View<CheckBox>("AutoUpdates");
-            try{auto.IsChecked=Convert.ToInt32(Registry.GetValue(prefs,"AutoCheck",1)??1)!=0;}
-            catch{auto.IsChecked=false;}
+            auto.IsChecked=Option("AutoCheck",true);
             auto.Click+=delegate{
-                try {Registry.SetValue(prefs,"AutoCheck",auto.IsChecked==true?1:0,RegistryValueKind.DWord);}
-                catch{MessageBox.Show(win,Locale.Tr("Could not save this preference."),"FlowMerge");}
+                SavePref("AutoCheck",auto.IsChecked==true?1:0);
+                RefreshSettings();
             };
             Btn("Updates").Click+=delegate{
                 View<Grid>("UpdateOverlay").Visibility=Visibility.Visible;
@@ -142,6 +141,7 @@ namespace FlowMerge {
         }
         async void UpdateRequest(bool install,bool background){
             if(checkingUpdate || installingUpdate || pendingUpdate || updateFolder==null || done || closing)return;
+            if(install && !CanControl())return;
             Btn("LocaleSwitch").IsEnabled=false;
             installingUpdate=install;
             checkingUpdate=!install;
@@ -168,7 +168,7 @@ namespace FlowMerge {
                         available=reply;
                         Text("UpdateLabel").Text=Locale.Tr("Update to ")+reply.Version;
                         ShowUpdate(Locale.Tr("Version ")+reply.Version+Locale.Tr("  ·   Signature verified"),Notes(reply.Notes),Locale.Tr("Download and install"),true,false);
-                        if(background && tray!=null)
+                        if(background && tray!=null && notifyReleases)
                             tray.ShowBalloonTip(5000,"FlowMerge",Locale.Tr("A new version is available on GitHub. Version ")+reply.Version+".",Forms.ToolTipIcon.Info);
                     }
                 }
