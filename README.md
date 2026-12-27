@@ -22,19 +22,21 @@ Use Ethernet and a phone hotspot together for parallel downloads, or route IPv4 
 
 **Balancing and VPN are separate modes.** WireGuard pauses balancing. Traffic may travel directly before a tunnel connects, during a switch or after the service stops. See [routing and recovery](docs/guide.md#wireguard) before relying on the VPN.
 
-## Read the dashboard
+## Customize the dashboard
 
-- Choose **15s**, **30s** or **60s** and hover over the graph to inspect a sample. Rates include all applications on the physical adapters.
+The solid line shows downloads. The dashed line shows uploads. FlowMerge starts with a solid black background. Under **Settings → Appearance**, you can turn on **Transparency** or turn off **Animations**. FlowMerge respects the Windows reduced motion setting.
+
+- Choose **15s**, **30s** or **60s**. Hover over the graph to read both rates at a recorded sample. The graph includes traffic from all apps on the physical adapters.
 - Use **Hide IPs** before sharing a screenshot. This masks adapter addresses and the VPN endpoint in the dashboard.
 - Switch between English and Russian with **RU** or **EN**. The dashboard remembers your preference.
 
 ## Startup and tray settings
 
-Open **Settings** in the title bar or tray menu, or press **Ctrl+,**. Enable **Start with Windows** to monitor traffic after sign-in. Choose whether to start in the tray, keep connections active when you close the window, hide network addresses or receive update notifications. Preferences save automatically.
+Press **Ctrl+,** or select **Settings** in the title bar or tray menu to open the settings drawer. Enable **Start with Windows** to monitor traffic after sign-in. You can also start in the tray, keep connections active when you close the window and manage update notifications. Preferences save automatically.
 
 Sign-in monitoring runs without requesting administrator access. To change routing, choose **Enable controls** and approve the Windows prompt. FlowMerge never starts a VPN or load balancing just because you signed in.
 
-![FlowMerge settings for startup, tray, privacy and updates](docs/settings.png)
+![FlowMerge settings drawer with appearance, startup, privacy and update controls](docs/settings.png)
 
 ## Install and update
 

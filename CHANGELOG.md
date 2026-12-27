@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/feds1337/FlowMerge/releases/tag/v1.4.0)
+
+- Switched the dashboard, tray menu and help panel to monochrome. The chart uses a solid line for downloads and a dashed line for uploads.
+- Moved settings into a side drawer with separate controls for transparency and animations.
+- Added smooth transitions for the chart, time range selector, switches and panels. Hovering over the chart shows the recorded rates.
+- Added support for Windows reduced motion. Animations stop when the dashboard is hidden.
+
 ## [1.3.0](https://github.com/feds1337/FlowMerge/releases/tag/v1.3.0)
 
 - Added per-user startup monitoring, optional tray startup and a close-to-tray preference.
