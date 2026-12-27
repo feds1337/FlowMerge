@@ -57,7 +57,7 @@ func decrypt(blob []byte) ([]byte, error) {
 	in := windows.DataBlob{Size: uint32(len(blob)), Data: unsafe.SliceData(blob)}
 	var out windows.DataBlob
 	if err := windows.CryptUnprotectData(&in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
-		return nil, fmt.Errorf("не удалось расшифровать профиль в этой учётной записи Windows: %w", err)
+		return nil, fmt.Errorf("could not decrypt the profile for this Windows account: %w", err)
 	}
 	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
 	data := unsafe.Slice(out.Data, out.Size)
@@ -75,7 +75,7 @@ func checkPath(path string, dir bool) error {
 		return err
 	}
 	if attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || (attrs&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != dir {
-		return errors.New("небезопасный путь к файлам WireGuard")
+		return errors.New("unsafe WireGuard file path")
 	}
 	return nil
 }
@@ -110,7 +110,7 @@ func privateDir(dir string) error {
 	// protected DACL inherits no ACEs.
 	got := strings.Replace(stored.String(), "D:PAI(", "D:P(", 1)
 	if want == "" || got != want {
-		return errors.New("каталог FlowTunnelData должен быть доступен только SYSTEM и администраторам")
+		return errors.New("only SYSTEM and administrators may access the FlowTunnelData directory")
 	}
 	return nil
 }
@@ -185,7 +185,7 @@ func loadAt(path string) ([]byte, string, error) {
 		return nil, "", err
 	}
 	if len(sealed) == 0 || len(sealed) > 2*maxProfile {
-		return nil, "", errors.New("файл профиля повреждён")
+		return nil, "", errors.New("the profile file is damaged")
 	}
 	plain, err := decrypt(sealed)
 	if err != nil {
@@ -202,7 +202,7 @@ func load() ([]byte, string, error) {
 	}
 	data, endpoint, err := loadAt(path)
 	if os.IsNotExist(err) {
-		return nil, "", errors.New("импортируйте профиль WireGuard")
+		return nil, "", errors.New("import a WireGuard profile")
 	}
 	return data, endpoint, err
 }

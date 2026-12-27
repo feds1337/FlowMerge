@@ -18,7 +18,7 @@ const maxProfile = 64 << 10
 // file verbatim to a LocalSystem service or echo a rejected value in errors.
 func canonical(raw []byte) (config []byte, endpoint string, err error) {
 	if len(raw) == 0 || len(raw) > maxProfile || bytes.IndexByte(raw, 0) >= 0 {
-		return nil, "", errors.New("нужен профиль WireGuard в UTF-8 до 64 КБ")
+		return nil, "", errors.New("expected a UTF-8 WireGuard profile of at most 64 KiB")
 	}
 	raw = bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf})
 	section := ""
@@ -44,22 +44,22 @@ func canonical(raw []byte) (config []byte, endpoint string, err error) {
 		valid := section == "interface" && (field == "privatekey" || field == "address" || field == "dns") ||
 			section == "peer" && (field == "publickey" || field == "allowedips" || field == "endpoint" || field == "persistentkeepalive")
 		if !valid || !ok || len(value) == 0 || fields[field] != nil || bytes.ContainsAny(value, "\r\n") {
-			return nil, "", fmt.Errorf("недопустимая или повторная строка %d в профиле", i+1)
+			return nil, "", fmt.Errorf("invalid or duplicate entry on profile line %d", i+1)
 		}
 		fields[field] = value
 	}
 	if len(fields) != 7 {
-		return nil, "", errors.New("нужны PrivateKey, Address, DNS, PublicKey, AllowedIPs, Endpoint и PersistentKeepalive")
+		return nil, "", errors.New("the profile requires PrivateKey, Address, DNS, PublicKey, AllowedIPs, Endpoint and PersistentKeepalive")
 	}
 	if !validKey(fields["privatekey"]) || !validKey(fields["publickey"]) {
-		return nil, "", errors.New("неверный формат ключа WireGuard")
+		return nil, "", errors.New("invalid WireGuard key format")
 	}
 	// Require working dual-stack addressing and exactly both /0 routes.
 	var v4, v6 netip.Prefix
 	for _, s := range strings.Split(string(fields["address"]), ",") {
 		p, err := netip.ParsePrefix(strings.TrimSpace(s))
 		if err != nil || !validIP(p.Addr()) || p.Bits() == 0 || (p.Addr().Is4() && v4.IsValid()) || (p.Addr().Is6() && v6.IsValid()) {
-			return nil, "", errors.New("неверное поле Address")
+			return nil, "", errors.New("invalid Address field")
 		}
 		if p.Addr().Is4() {
 			v4 = p
@@ -68,13 +68,13 @@ func canonical(raw []byte) (config []byte, endpoint string, err error) {
 		}
 	}
 	if !v4.IsValid() || !v6.IsValid() {
-		return nil, "", errors.New("укажите IPv4 и IPv6 в поле Address")
+		return nil, "", errors.New("include both IPv4 and IPv6 in Address")
 	}
 	var dns []string
 	for _, s := range strings.Split(string(fields["dns"]), ",") {
 		addr, err := netip.ParseAddr(strings.TrimSpace(s))
 		if err != nil || !validIP(addr) || len(dns) >= 8 {
-			return nil, "", errors.New("неверные адреса в поле DNS")
+			return nil, "", errors.New("invalid IP addresses in DNS")
 		}
 		dns = append(dns, addr.String())
 	}
@@ -83,18 +83,18 @@ func canonical(raw []byte) (config []byte, endpoint string, err error) {
 		routes[i] = strings.TrimSpace(routes[i])
 	}
 	if len(routes) != 2 || !(routes[0] == "0.0.0.0/0" && routes[1] == "::/0" || routes[1] == "0.0.0.0/0" && routes[0] == "::/0") {
-		return nil, "", errors.New("для полного туннеля нужны AllowedIPs = 0.0.0.0/0, ::/0")
+		return nil, "", errors.New("a full tunnel requires AllowedIPs = 0.0.0.0/0, ::/0")
 	}
 	endpoint = string(fields["endpoint"])
 	host, port, splitErr := net.SplitHostPort(endpoint)
 	n, portErr := strconv.ParseUint(port, 10, 16)
 	if splitErr != nil || portErr != nil || n == 0 || !validHost(host) {
-		return nil, "", errors.New("неверный адрес сервера или порт в поле Endpoint")
+		return nil, "", errors.New("invalid host or port in Endpoint")
 	}
 	endpoint = net.JoinHostPort(host, strconv.FormatUint(n, 10))
 	keepalive, err := strconv.ParseUint(string(fields["persistentkeepalive"]), 10, 16)
 	if err != nil {
-		return nil, "", errors.New("неверное значение PersistentKeepalive")
+		return nil, "", errors.New("invalid PersistentKeepalive value")
 	}
 	// Keep the private key out of immutable formatted strings.
 	config = make([]byte, 0, 1024)

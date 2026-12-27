@@ -97,7 +97,7 @@ func ownService(m *mgr.Mgr, p paths, access uint32) (*mgr.Service, error) {
 	}
 	if !ownedByFlow(cfg, p) {
 		s.Close()
-		return nil, errors.New("имя FlowPersonal занято другой службой")
+		return nil, errors.New("another service already uses the name FlowPersonal")
 	}
 	return s, nil
 }
@@ -169,7 +169,7 @@ func ensureNoOtherTunnel() error {
 		return err
 	}
 	if active {
-		return errors.New("сначала отключите другой туннель WireGuard")
+		return errors.New("disconnect the other WireGuard tunnel first")
 	}
 	return nil
 }
@@ -180,7 +180,7 @@ func Prepare() error {
 	control.Lock()
 	defer control.Unlock()
 	if !windows.GetCurrentProcessToken().IsElevated() {
-		return errors.New("для WireGuard нужны права администратора")
+		return errors.New("WireGuard requires administrator privileges")
 	}
 	p, err := systemPaths()
 	if err != nil {
@@ -188,13 +188,13 @@ func Prepare() error {
 	}
 	for _, exe := range []string{p.daemon, p.wg} {
 		if err := verifyBinary(exe); err != nil {
-			return fmt.Errorf("проверьте установку WireGuard (%s): %w", filepath.Base(exe), err)
+			return fmt.Errorf("check your WireGuard installation (%s): %w", filepath.Base(exe), err)
 		}
 	}
 	if active, err := IsActive(); err != nil {
 		return err
 	} else if active {
-		return errors.New("туннель FlowPersonal уже запущен")
+		return errors.New("the FlowPersonal tunnel is already running")
 	}
 	if err := ensureNoOtherTunnel(); err != nil {
 		return err
@@ -205,11 +205,11 @@ func Prepare() error {
 	}
 	defer clear(plain)
 	if err := privateDir(filepath.Dir(p.config)); err != nil {
-		return fmt.Errorf("защита каталога WireGuard: %w", err)
+		return fmt.Errorf("securing the WireGuard directory: %w", err)
 	}
 	sealed, err := encrypt(plain, true)
 	if err != nil {
-		return fmt.Errorf("шифрование профиля: %w", err)
+		return fmt.Errorf("encrypting the profile: %w", err)
 	}
 	return atomicWrite(p.config, sealed)
 }
@@ -255,7 +255,7 @@ func Start() (err error) {
 			DisplayName: "WireGuard Tunnel: " + tunnelName, SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED,
 		}, "/tunnelservice", p.config)
 		if err != nil {
-			return fmt.Errorf("создание службы WireGuard: %w", err)
+			return fmt.Errorf("creating the WireGuard service: %w", err)
 		}
 	}
 	defer s.Close()
@@ -274,7 +274,7 @@ func startAndWait(s serviceControl) error {
 		if st, e := s.Query(); e == nil && st.State == svc.Stopped {
 			err = errors.Join(err, s.Delete())
 		}
-		return fmt.Errorf("запуск WireGuard: %w", err)
+		return fmt.Errorf("starting WireGuard: %w", err)
 	}
 	for deadline := time.Now().Add(25 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		status, queryErr := s.Query()
@@ -285,11 +285,11 @@ func startAndWait(s serviceControl) error {
 		case svc.Running:
 			return nil
 		case svc.Stopped:
-			return errors.Join(fmt.Errorf("WireGuard остановлен при запуске (Windows %d, WireGuard %d)", status.Win32ExitCode, status.ServiceSpecificExitCode), s.Delete())
+			return errors.Join(fmt.Errorf("WireGuard stopped during startup (Windows %d, WireGuard %d)", status.Win32ExitCode, status.ServiceSpecificExitCode), s.Delete())
 		}
 	}
 	// Do not drop a possibly active kill switch in response to a timeout.
-	return errors.New("WireGuard не завершил запуск за 25 секунд. Проверьте состояние туннеля")
+	return errors.New("WireGuard did not start within 25 seconds. Check the tunnel status")
 }
 
 func stopService(m *mgr.Mgr, p paths) error {
@@ -321,7 +321,7 @@ func stopAndDelete(s serviceControl) error {
 			}
 		}
 	}
-	return errors.New("WireGuard не подтвердил остановку за 35 секунд")
+	return errors.New("WireGuard did not confirm shutdown within 35 seconds")
 }
 
 // Stop removes the service and machine copy only after a confirmed stop.
@@ -339,7 +339,7 @@ func Stop() error {
 	}
 	defer m.Disconnect()
 	if err := stopService(m, p); err != nil {
-		return fmt.Errorf("остановка WireGuard: %w", err)
+		return fmt.Errorf("stopping WireGuard: %w", err)
 	}
 	return removeConfig(p.config)
 }
@@ -362,7 +362,7 @@ func Handshake() (int64, error) {
 	cmd.Stderr = io.Discard
 	out, err := cmd.Output()
 	if err != nil {
-		return 0, fmt.Errorf("не удалось получить ответ wg.exe: %w", err)
+		return 0, fmt.Errorf("could not read the response from wg.exe: %w", err)
 	}
 	return parseHandshake(out)
 }
@@ -375,5 +375,5 @@ func parseHandshake(data []byte) (int64, error) {
 			return ts, nil
 		}
 	}
-	return 0, errors.New("неверный формат ответа wg.exe")
+	return 0, errors.New("unexpected response from wg.exe")
 }
