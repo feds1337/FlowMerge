@@ -1,64 +1,89 @@
-# FlowMerge 1.1.0 для Windows x64
+# Using FlowMerge on Windows
 
-## Первый запуск
+## Install or upgrade
 
-1. Откройте **FlowMerge.exe** под своей учётной записью и подтвердите запрос Windows. Для управления маршрутизацией и службой WireGuard нужны права администратора. Файл распространяется без подписи Windows Authenticode.
-2. Выберите **«Объединить сети»** или **«Включить VPN»**. Если запущен обычный net-merge, FlowMerge сначала предложит его закрыть. При смене режима открытые соединения могут прерваться. Приложение не меняет автозагрузку исходной программы.
-3. **«−»** сворачивает окно в трей. Нажмите значок FlowMerge рядом с часами, чтобы вернуться. **«×»** предлагает выключить активный режим и выйти.
+Download [FlowMerge-Setup-x64.msi](https://github.com/feds1337/FlowMerge/releases/latest/download/FlowMerge-Setup-x64.msi) for Windows 10 or 11 x64. The dashboard needs .NET Framework 4.8. To check a download, run the following command in the download folder and compare the result with the checksum published **on the same release**.
 
-## Какой режим выбрать
+```powershell
+Get-FileHash .\FlowMerge-Setup-x64.msi -Algorithm SHA256
+```
 
-**Объединение** распределяет новые соединения между рабочими адаптерами с учётом их нагрузки и измеренной скорости. Для роста общей скорости нужны независимые линии и параллельные потоки, например несколько одновременных скачиваний. Одно TCP-соединение использует один канал. При смене внешнего IP отдельные сайты могут попросить войти заново.
+Close any running copy of FlowMerge. Run the MSI, optionally select **Add a desktop shortcut**, and select **Install**. The installer places the application under `%ProgramFiles%\FlowMerge` and adds a Start menu entry. It leaves existing network settings and profiles alone. The package has no Windows Authenticode signature.
 
-**Игровой режим** при объединении по возможности направляет новые загрузки в обход канала с активной игрой или звонком. Выбор действует до закрытия программы.
+Already using a standalone copy? Exit the old copy, install the MSI and launch from Start under the same Windows account. Your saved profile stays in place. The MSI leaves standalone copies in their original locations. Use the Start menu shortcut from now on.
 
-При объединении ядро проверяет доступность интернета через TCP-подключения к Cloudflare и Google. Если на адаптере включена пересылка пакетов, ядро может временно отключить её и WeakHostSend, а при штатной остановке вернуть прежние значения. Это может приостановить раздачу интернета с компьютера. Отключённую системную службу NetSetupSvc ядро переводит в ручной запуск для создания виртуального адаптера.
+Administrator access is required to manage routes and services. **Minimize** keeps the program running in the system tray. Select its tray icon to restore the window. **Close** asks before disconnecting an active mode and exiting.
 
-**Автопауза** снимает лишнюю обработку, когда для объединения доступно меньше двух линий. При потере канала приложение ждёт 12 спокойных секунд. В игровом режиме оно ждёт отсутствия трафика. После восстановления оба канала должны оставаться доступными три секунды. Между автоматическими переключениями проходит не менее 30 секунд. На графике показан суммарный трафик физических адаптеров, включая другие программы.
+## Combine two connections
 
-**WireGuard** останавливает объединение и запускает один туннель для IPv4 и IPv6 через установленный [WireGuard для Windows](https://www.wireguard.com/install/). Сохраняются заданные адреса, DNS, сервер и период keepalive. Режимы разделены, поскольку более точные маршруты net-merge могут перехватить трафик у VPN. Скорость через VPN зависит от используемого канала и сервера.
+A useful first test is a wired broadband connection plus a phone sharing mobile data over USB. Both need internet access. Mobile data charges may apply.
 
-- Дождитесь **«VPN подключён»**. Панель проверяет оба маршрута по умолчанию на интерфейсе FlowPersonal и ответ WireGuard за последние 180 секунд. Статус не подтверждает работу каждого сайта или доступность IPv6 на сервере.
-- Во время переключения и после остановки службы пакеты могут идти напрямую. При активном туннеле штатные [правила WireGuard](https://git.zx2c4.com/wireguard-windows/plain/docs/netquirk.md) ограничивают обход VPN. Они оставляют необходимые служебные исключения. Доступ к устройствам локальной сети может прерваться.
-- Если сервер не ответил за 25 секунд, панель покажет предупреждение. При работающей службе без связи с сервером интернет может быть недоступен. **«Отключить VPN»** возвращает обычный маршрут. Для работы через оба канала выберите **«Объединить сети»** или **«Вернуть объединение»**.
-- Если панель аварийно закрылась, служба VPN может продолжить работу. Снова откройте FlowMerge и отключите VPN. Если панель недоступна, для временной остановки найдите **WireGuard Tunnel: FlowPersonal** в службах Windows. Для полного удаления именно этого туннеля доступна [штатная команда](https://git.zx2c4.com/wireguard-windows/plain/docs/enterprise.md) в PowerShell с правами администратора.
+1. Confirm that the dashboard lists both adapters.
+2. Choose **Combine links**. If net-merge is running, FlowMerge offers to stop it. Its startup preference stays unchanged.
+3. Start a multi-connection download. Watch the two rows under **Network adapters**. The scheduler assigns new connections according to load and link speed, so the split can be uneven.
+4. Choose **Stop balancing** to return to normal Windows routing.
+
+A single TCP stream stays on one link. Some services ask you to sign in again when traffic arrives from different public addresses. For a speed comparison, repeat the same parallel download with each link separately and with both enabled.
+
+### Game mode and standby
+
+**Game mode** tries to keep new downloads off the adapter carrying a game or call. It applies during balancing and resets on exit.
+
+With fewer than two usable links, the engine waits for 12 quiet samples before pausing. A quiet sample is below 50,000 bytes per second of balanced traffic, or zero traffic in Game mode. After three consecutive samples with two usable links, balancing resumes. The engine waits at least 30 seconds between automatic switches.
+
+### Reading the numbers
+
+The graph samples physical adapter counters once a second and includes traffic from other apps. The graph and adapter table use Mbps. Large totals switch to Gbps. **Connections** counts flows handled by the balancer. **Traffic share** uses each adapter’s current download plus upload divided by the combined rate. A dash means there is no traffic to divide or no applicable connection count.
+
+**Hide IPs** masks the adapter addresses, their tooltips and the server endpoint on the main panel. Adapter names remain visible. Review the screen before sharing it. The privacy setting and interface language are saved for this Windows user.
+
+### Network changes
+
+While balancing, the engine checks internet reachability with TCP connections to Cloudflare and Google. It can temporarily disable IP forwarding and WeakHostSend on an adapter, which may affect internet sharing. A normal stop restores those settings. If NetSetupSvc is disabled, the engine can change its startup type to Manual to create a virtual adapter.
+
+## WireGuard
+
+Install [WireGuard for Windows](https://www.wireguard.com/install/) separately. Balancing and VPN use different routing policies. Starting one stops the other.
+
+1. Disconnect any other WireGuard tunnel. Choose **Import .conf** and select a single-peer configuration supplied by your VPN provider.
+2. Choose **Connect VPN**. Wait for **VPN connected** before relying on the tunnel.
+3. To return to Windows routing, choose **Disconnect VPN**. To switch back to balancing, use **Resume balancing** or **Combine links**.
+
+The status checks both default routes on the FlowPersonal interface and a WireGuard handshake within the past 180 seconds. It cannot confirm reachability of every site or IPv6 support at the server. Direct traffic is possible during transitions and when a service stops. The [WireGuard routing rules](https://git.zx2c4.com/wireguard-windows/plain/docs/netquirk.md) may also restrict local network access.
+
+### Profile requirements
+
+Use UTF-8, up to 64 KiB. The importer accepts exactly one interface followed by one peer. Unknown directives, duplicate entries and scripts are rejected.
+
+| Section | Required values |
+| --- | --- |
+| `[Interface]` | `PrivateKey`, one IPv4 and one IPv6 prefix in `Address`, and IP addresses in `DNS` |
+| `[Peer]` | `PublicKey`, `AllowedIPs = 0.0.0.0/0, ::/0`, `Endpoint` with port, and `PersistentKeepalive` |
+
+FlowMerge stores the profile at `%LOCALAPPDATA%\FlowMerge\profile.bin` using Windows DPAPI for your account. It leaves your original configuration file in place. Keep that file private. Disconnect the VPN before replacing the profile. If a private key has been exposed, replace it with your provider.
+
+The app stages a separate encrypted service copy under `%ProgramFiles%\FlowTunnelData`, restricted to administrators and SYSTEM. A normal VPN disconnect removes that copy and the FlowPersonal service. This tunnel uses manual startup.
+
+### If the VPN stops responding
+
+If the server does not respond within 25 seconds, the dashboard shows a warning. An unreachable server can leave the machine without internet access. Select **Disconnect VPN** and check the profile and endpoint.
+
+If the dashboard closes unexpectedly, the tunnel service can remain active. Reopen FlowMerge and disconnect. If the dashboard cannot open, check for **WireGuard Tunnel: FlowPersonal** in Windows Services. Only if this is your FlowMerge tunnel, you can [remove its service](https://git.zx2c4.com/wireguard-windows/plain/docs/enterprise.md) from an elevated PowerShell prompt.
 
 ```powershell
 & "$env:ProgramFiles\WireGuard\wireguard.exe" /uninstalltunnelservice FlowPersonal
 ```
 
-## Личный профиль и файлы
+## Updates
 
-Профиль хранится отдельно от программы в `%LOCALAPPDATA%\FlowMerge\profile.bin`. Он зашифрован средствами Windows DPAPI для вашей учётной записи. На другом компьютере или под другой учётной записью потребуется импорт. Храните исходный конфигурационный файл в безопасном месте. При утечке ключей запросите новый профиль у провайдера.
+Open **Updates** to check the latest stable GitHub release. You can turn off the automatic daily check there. The update request does not include the contents of your WireGuard profile.
 
-Для импорта или замены отключите VPN и нажмите **«Импорт .conf»**. Поддерживается профиль с одним сервером. Нужны поля PrivateKey, Address с IPv4 и IPv6, DNS, PublicKey, AllowedIPs с обеими сетями `0.0.0.0/0, ::/0`, Endpoint и PersistentKeepalive. Прочие директивы, включая команды, отклоняются. Исходный файл импорта остаётся на месте.
+**Download and install** verifies the signed manifest and the executable. Your active session continues running. Quit and reopen FlowMerge to use the new version. The launcher verifies the saved update under `%ProgramFiles%\FlowMerge\Updates` again before starting it. If verification fails, the original launcher remains available.
 
-Первый запуск извлекает модуль, драйвер Wintun и лицензии в `%ProgramFiles%\FlowMerge`. При подключении служба получает отдельную зашифрованную копию в `%ProgramFiles%\FlowTunnelData` с доступом для SYSTEM и администраторов. Обычное отключение VPN удаляет эту копию и службу. Туннель запускается вручную, без автоматического подключения после перезагрузки.
+Windows lists the version installed by the MSI. An in-app update can make the dashboard version newer. To update the Windows installation record, install the latest MSI.
 
-Для удаления выключите режимы, закройте программу, удалите её EXE и каталог `%ProgramFiles%\FlowMerge`. Если сохранённый профиль больше не нужен, удалите `%LOCALAPPDATA%\FlowMerge\profile.bin`. После удаления службы можно убрать оставшуюся копию `FlowPersonal.conf.dpapi` в `%ProgramFiles%\FlowTunnelData`. Установленные ранее WireGuard и net-merge по-прежнему доступны отдельно.
+## Repair or uninstall
 
-## Обновления
+Turn off active modes and quit from the tray. Run the MSI again to repair the installation, or select **FlowMerge** under **Settings → Apps** to uninstall. The uninstaller leaves WireGuard, net-merge, your personal profile and separately downloaded updates in place. Remove standalone copies separately if you no longer need them.
 
-В правом верхнем углу нажмите **«Обновления»**. По умолчанию раз в сутки во время работы проверяется последний стабильный выпуск на GitHub. Автоматическую проверку можно отключить в этом окне. Для проверки нужен доступ к GitHub. Ключи и содержимое VPN-профиля программа не отправляет.
-
-Если доступна новая версия, выберите **«Скачать и установить»**. FlowMerge проверит подпись Ed25519 манифеста выпуска, размер и SHA-256 файла. До следующего запуска продолжит работать текущая версия. После выхода снова откройте привычный EXE. Он запустит проверенную новую версию из каталога %ProgramFiles%\FlowMerge\Updates. При запуске с диска проверка подписи и целостности выполняется повторно. Если проверка не пройдёт, останется доступна исходная версия программы.
-
-## Проверки и производительность
-
-Основа — [net-merge 0.4.7](https://github.com/net-merge/net-merge/tree/e775c7d58e0ecaff4e8ecf7a1d84e7fd109284ae) под лицензией MIT. Для выбора адаптера используется число неактивных TCP-соединений, обновляемое при замере нагрузки. В обычной конфигурации выбор не выделяет память в куче.
-
-В локальном тесте на двух моделируемых адаптерах с 1000 открытых соединений медиана времени выбора и освобождения канала составила 7361 нс до изменений и 47 нс после. Замер выполнен на Windows x64, Go 1.27.5, в трёх прогонах по 450 мс. Он характеризует планировщик. Чтобы оценить скорость интернета, сравнивайте одинаковую многопоточную загрузку на каждом отдельном канале и с объединением.
-
-Проверены обмен панели с модулем, получение счётчиков адаптеров, чтение профиля текущего пользователя, шифрование, проверка файлов WireGuard, логика выбора режима, задержки и ошибки. Для тестов запуска службы использовалась имитация. В рабочей сессии туннель не включался и трафик на сервер не отправлялся.
-
-## Сборка из исходников
-
-В распакованном архиве откройте PowerShell в каталоге с go.mod. Нужны Windows 10/11 x64, Go 1.27.5 и .NET Framework 4.8 с WPF. Сценарий проверяет хеш и подпись Wintun 0.14.1 из установленного net-merge. Если драйвер отсутствует, он загружает официальный архив.
-
-```powershell
-.\desktop\build.ps1 -Test
-```
-
-Готовый файл появится в `dist\FlowMerge.exe`. Параметр `-Preview` собирает отдельный тест интерфейса без изменения маршрутов. Он создаёт локальные снимки, один из которых содержит данные текущих адаптеров. Личный профиль в сборку не входит.
-
-Код панели и сборки находится в `desktop`, контроллера в `cmd/flow`, интеграции WireGuard в `internal/flowvpn`, планировщика в `internal/engine`. Проверка обновлений находится в `internal/flowupdate`. Смотрите также [руководство по выпуску версий](publishing.md).
+To discard your saved profile, delete only `%LOCALAPPDATA%\FlowMerge\profile.bin` after disconnecting. Keep a backup if you will need it later. Other cleanup is optional. Check that no FlowMerge copies use the worker or update folders before removing them.

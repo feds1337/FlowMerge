@@ -1,18 +1,45 @@
-# Выпуск новой версии
+# Publishing a Windows release
 
-Сценарий предназначен для владельца проекта. Для сборки подойдут Windows x64, PowerShell 7, Git, Go 1.27.5, .NET Framework 4.8. Для публикации нужен [GitHub CLI](https://cli.github.com/).
+Local builds need no publisher credentials. Follow [the build instructions](../README.md#build-from-source) to create an unsigned MSI and standalone executable. The steps below are for maintainers of the update channel.
 
-1. Увеличьте номер `version` в `desktop/release.json` и обновите `docs/release.md`. Поддерживается формат X.Y.Z. Теги имеют вид v1.1.0.
-2. Завершите работу над кодом и проведите тесты. Если изменился интерфейс, обновите `docs/dashboard.png` из `dist/merge.png`, созданного командой `.\desktop\build.ps1 -Preview`. Никогда не публикуйте `dist/monitor.png` с реальными сетевыми данными.
-3. Сохраните изменения в Git, отправьте коммит в main и убедитесь, что локальный каталог чист. Войдите в GitHub CLI с помощью `gh auth login`.
-4. Выполните `.\scripts\release.ps1` для локальной сборки и подписи. Чтобы выпустить обновление, выполните `.\scripts\release.ps1 -Publish`. Команда проверит учётную запись и коммит, соберёт программу, создаст стабильный выпуск и сверит контрольные суммы загруженных файлов. Существующий выпуск она не заменяет.
+## Prepare
 
-### Доверие к обновлениям
+1. Use Windows x64, .NET Framework 4.8 with WPF, Go 1.27, PowerShell 7.3 or later, Git and the [GitHub CLI](https://cli.github.com/).
+2. Increment `version` in `desktop/release.json`. Use three numeric fields and a matching tag, such as `1.2.0` and `v1.2.0`. Preserve the MSI upgrade code and the published verification key.
+3. Update [the changelog](../CHANGELOG.md) and [release notes](release.md), including the versioned links.
+4. Run the [test checklist](../CONTRIBUTING.md#checks). Use only the synthetic `dist/merge.png` for `docs/dashboard.png`. Never upload the local monitor capture or any private configuration.
+5. Commit and push to `main`. Sign in with `gh auth login` as the repository owner before using the publish switch.
 
-В EXE при сборке встраиваются репозиторий и открытый ключ из `desktop/release.json`. Инструмент `cmd/flow-sign` подписывает Ed25519 точные байты манифеста `flowmerge.json`, который содержит название репозитория, версию, размер EXE и SHA-256. При запуске ранее установленного обновления они проверяются повторно без подключения к интернету. Подпись манифеста не заменяет Windows Authenticode.
+## Build and sign
 
-Секретный ключ издателя зашифрован через DPAPI для текущего пользователя Windows в `%LOCALAPPDATA%\FlowMergePublisher\release.key.dpapi`. Не публикуйте его. Сохраните защищённую резервную копию профиля Windows с данными DPAPI. Утрата доступа к этому ключу потребует ручного перехода на новую доверенную сборку.
+```powershell
+.\scripts\release.ps1
+```
 
-### Если вы создаёте собственный форк
+The script checks the pinned public key, runs tests and builds the EXE and MSI. The installer script downloads WiX 3.14.1 from the pinned WixSharp binary package, verifies the archive hash, creates the artwork and runs MSI validation. Tools stay under `dist/setup`.
 
-Для независимого выпуска с именем репозитория FlowMerge создайте свою пару ключей командой `go run ./cmd/flow-sign init` под отдельным пользователем Windows. Впишите выведенный открытый ключ в `publicKey` и укажите свой `repo` в формате `логин/FlowMerge`. Приложение доверяет только своему каналу и ключу. Измените имена приложения, служб и каталогов для одновременной установки двух форков.
+| Asset | Purpose |
+| --- | --- |
+| `FlowMerge-Setup-x64.msi` | Primary Windows installer |
+| `FlowMerge.exe` | Standalone launcher and in-app update payload |
+| `flowmerge.json` | Repository, version, size and SHA-256 of the EXE |
+| `flowmerge.sig` | Ed25519 signature over the exact manifest bytes |
+| `SHA256SUMS.txt` | Download checksums for the EXE and MSI |
+
+The signed manifest covers the EXE only. It does not sign the MSI or provide Windows Authenticode signing. Keep the asset names and case unchanged. The launcher checks signatures and file integrity again before running a saved update.
+
+## Publish
+
+```powershell
+.\scripts\release.ps1 -Publish
+```
+
+This command rebuilds the artifacts from a clean checkout whose commit matches GitHub’s `main`. It publishes a stable release and compares the sizes and digests of all five assets against that build. Do not mix artifacts from different runs. If a version already exists, inspect the release and publish a higher version for corrections.
+
+Check the MSI link from the README and the update check from a previous version. Confirm that the new build reports no newer stable release.
+
+## Publisher key
+
+The signing seed is protected by Windows DPAPI in `%LOCALAPPDATA%\FlowMergePublisher\release.key.dpapi`. Keep the Windows account and its DPAPI recovery material backed up securely. Losing the key requires a manual migration to a new trusted build.
+
+For a separate channel, use a different Windows user and run `go run ./cmd/flow-sign init` once. Copy only the printed public key into `desktop/release.json` and set `repo` to `OWNER/FlowMerge`. Update the release links. For side-by-side installations, change the product identity, MSI component and upgrade GUIDs, filesystem locations, mutexes and service names.
