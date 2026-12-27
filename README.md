@@ -28,11 +28,19 @@ Use Ethernet and a phone hotspot together for parallel downloads, or route IPv4 
 - Use **Hide IPs** before sharing a screenshot. This masks adapter addresses and the VPN endpoint in the dashboard.
 - Switch between English and Russian with **RU** or **EN**. The dashboard remembers your preference.
 
+## Startup and tray settings
+
+Open **Settings** in the title bar or tray menu, or press **Ctrl+,**. Enable **Start with Windows** to monitor traffic after sign-in. Choose whether to start in the tray, keep connections active when you close the window, hide network addresses or receive update notifications. Preferences save automatically.
+
+Sign-in monitoring runs without requesting administrator access. To change routing, choose **Enable controls** and approve the Windows prompt. FlowMerge never starts a VPN or load balancing just because you signed in.
+
+![FlowMerge settings for startup, tray, privacy and updates](docs/settings.png)
+
 ## Install and update
 
 The MSI adds a Start menu shortcut, an optional desktop shortcut and a Windows uninstall entry. The [standalone executable](https://github.com/feds1337/FlowMerge/releases/latest/download/FlowMerge.exe) remains available for existing installations and the in-app updater.
 
-**Updates** checks GitHub Releases once a day by default. You decide when to install. The updater verifies an Ed25519 signature over the release manifest, then checks the downloaded executable against its size and SHA-256. This signature covers the application update. The MSI and EXE do not carry a Windows Authenticode signature. Compare your download with [SHA256SUMS.txt](https://github.com/feds1337/FlowMerge/releases/latest/download/SHA256SUMS.txt).
+**Updates** checks GitHub Releases once a day by default. You decide when to install. The updater verifies an Ed25519 signature over the release manifest, then checks the downloaded executable against its size and SHA-256. The MSI, dashboard and worker also carry timestamped, self-signed Authenticode signatures. Windows may warn about the publisher. [Check the certificate fingerprint](docs/guide.md#verify-the-signature). Compare your download with [SHA256SUMS.txt](https://github.com/feds1337/FlowMerge/releases/latest/download/SHA256SUMS.txt).
 
 ## Build from source
 

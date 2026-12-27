@@ -26,9 +26,9 @@ go mod verify
 git diff --check
 ```
 
-The test build runs Go vet and unit tests. Preview mode launches the worker in read-only monitoring mode, then uses synthetic data for the dashboard states. It checks language switching, address masking, chart intervals, standby, VPN route and handshake states, and update formatting. Fetching live adapter counters is different from a live VPN or routing test. Test mode switching separately on a machine where a connection drop is acceptable.
+The test build runs Go vet and unit tests. Preview mode launches the worker in read-only monitoring mode, then uses synthetic data for the dashboard states. It checks language switching, address masking, chart intervals, standby, VPN route and handshake states, update formatting, all four window corners and settings synchronization. Preview never registers the app for startup. Fetching live adapter counters is different from a live VPN or routing test. Test mode switching separately on a machine where a connection drop is acceptable.
 
-Only the synthetic preview belongs in public documentation. Keep local addresses, profiles, tokens and signing material out of screenshots, logs, issues and commits.
+Use only synthetic dashboard and settings captures in public documentation. Keep local addresses, profiles, tokens and signing material out of screenshots, logs, issues and commits.
 
 ## Measuring scheduling overhead
 

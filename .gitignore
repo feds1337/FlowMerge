@@ -19,6 +19,7 @@
 /.idea/
 *.png
 !docs/dashboard.png
+!docs/settings.png
 *.msi
 *.wixobj
 *.wixpdb

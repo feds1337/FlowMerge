@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/feds1337/FlowMerge/releases/tag/v1.3.0)
+
+- Added per-user startup monitoring, optional tray startup and a close-to-tray preference.
+- Added a bilingual Settings panel with privacy, daily checks and update notifications.
+- Rounded the outer window corners and preserved the chart interval across sessions.
+- Added timestamped Authenticode signing for the worker, dashboard and installer. The project certificate is self-signed.
+
 ## [1.2.0](https://github.com/feds1337/FlowMerge/releases/tag/v1.2.0)
 
 - Added a Windows x64 installer with Start menu integration, optional desktop shortcut, repair and uninstall.
