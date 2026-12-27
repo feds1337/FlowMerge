@@ -1,5 +1,8 @@
 # Run at a clean commit already pushed to main. Does not create or overwrite a repo.
-param([switch]$Publish,[string]$GitHubCli="gh")
+param(
+    [switch]$Publish,[string]$GitHubCli="gh",
+    [string]$CertificateThumbprint,[string]$SignTool="signtool.exe",[switch]$AllowSelfSigned
+)
 $ErrorActionPreference="Stop"
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
@@ -19,10 +22,13 @@ try {
         $remote = & $GitHubCli api "repos/$repo/commits/main" --jq .sha
         if($LASTEXITCODE -or ($commit -ne $remote)){throw "Push the current commit to main before releasing."}
     }
-    & .\desktop\build.ps1 -Test
+    if($Publish -and !$CertificateThumbprint){throw 'An Authenticode certificate is required to publish a release.'}
+    $signing=@{CertificateThumbprint=$CertificateThumbprint; SignTool=$SignTool; AllowSelfSigned=$AllowSelfSigned}
+    & .\desktop\build.ps1 -Test @signing
     $vi = (Get-Item dist/FlowMerge.exe).VersionInfo
     if($vi.FileVersion -ne "$v.0" -or $vi.ProductName -ne 'FlowMerge'){throw 'Unexpected EXE metadata.'}
     & .\scripts\installer.ps1
+    if($CertificateThumbprint){& .\scripts\sign-windows.ps1 @signing -Artifact 'FlowMerge-Setup-x64.msi'}
     go run ./cmd/flow-sign sign -repo $repo -version $v -dir dist
     if($LASTEXITCODE){throw 'Signing failed.'}
     $msi = "dist/FlowMerge-Setup-x64.msi"

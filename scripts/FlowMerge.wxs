@@ -59,6 +59,11 @@
     <Feature Id="DesktopFeature" Title="Desktop shortcut" Level="2">
       <ComponentRef Id="DesktopLink"/>
     </Feature>
+    <!-- Only the uninstalling user's own matching Run entry is eligible for removal. -->
+    <CustomAction Id="RemoveLogin" FileKey="AppFile" ExeCommand="--remove-startup" Execute="deferred" Impersonate="yes" Return="ignore"/>
+    <InstallExecuteSequence>
+      <Custom Action="RemoveLogin" Before="RemoveFiles">Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
     <Binary Id="FlowHeader" SourceFile="dist\setup\header.bmp"/>
     <WixVariable Id="WixUIDialogBmp" Value="dist\setup\side.bmp"/>
     <WixVariable Id="WixUIBannerBmp" Value="dist\setup\banner.bmp"/>
