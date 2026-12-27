@@ -113,8 +113,8 @@ namespace FlowMerge {
         DateTime lastData=DateTime.UtcNow;
         readonly DispatcherTimer watchdog=new DispatcherTimer();
         CultureInfo culture {get{return Locale.Culture;}}
-        static readonly Brush Mint=BrushOf("#52E4B7"), Iris=BrushOf("#ABA5FF"), Soft=BrushOf("#A3AEC0"),
-            Amber=BrushOf("#FFD28D"), Red=BrushOf("#FF9A9E"), Primary=BrushOf("#F2F6FF");
+        static readonly Brush Ink=BrushOf("#F1F1F1"), Silver=BrushOf("#C3C3C3"), Soft=BrushOf("#A6A6A6"),
+            Caution=BrushOf("#DEDEDE"), Fault=BrushOf("#FFFFFF"), Primary=BrushOf("#F2F2F2");
         static Brush BrushOf(string value){
             var b=(SolidColorBrush)new BrushConverter().ConvertFromString(value);
             b.Freeze();
@@ -145,7 +145,7 @@ namespace FlowMerge {
             bool created;
             using(var mutex=new Mutex(true,
 #if PREVIEW
-                @"Local\FlowMerge-Preview",
+                @"Local\FlowMerge-Preview-"+Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture),
 #else
                 monitor ? monitorLock : dashboardLock,
 #endif
@@ -173,6 +173,7 @@ namespace FlowMerge {
             gui.ShutdownMode=ShutdownMode.OnMainWindowClose;
             using(var ui=Payload.Open("Panel.xaml")) win=(Window)XamlReader.Load(ui);
             gui.MainWindow=win;
+            gui.Resources[typeof(ToolTip)]=win.Resources[typeof(ToolTip)];
             var area=SystemParameters.WorkArea;
             double factor=Math.Min(1,Math.Min((area.Width-16)/win.Width,(area.Height-16)/win.Height));
             win.Width*=factor;
@@ -198,6 +199,7 @@ namespace FlowMerge {
             ConfigureUpdates();
             Preferences();
             ConfigureSettings();
+            ConfigureMotion();
             Btn("Close").Click+=delegate { win.Close(); };
             Btn("Min").Click+=delegate { Hide(); };
             win.StateChanged+=delegate { if(win.WindowState==WindowState.Minimized) Hide(); };
@@ -207,7 +209,10 @@ namespace FlowMerge {
             return RenderingTest();
 #else
             tray=new Forms.NotifyIcon{Icon=icon,Text="FlowMerge",Visible=true};
-            var menu=new Forms.ContextMenuStrip();
+            var menu=new Forms.ContextMenuStrip{
+                BackColor=Drawing.Color.FromArgb(22,22,22),ForeColor=Drawing.Color.WhiteSmoke,
+                ShowImageMargin=false,Renderer=new TrayRenderer()
+            };
             menu.Items.Add(Locale.Tr("Open FlowMerge"),null,delegate{Restore();});
             menu.Items.Add(Locale.Tr("Settings"),null,delegate{Restore();ShowSettings(true);});
             menu.Items.Add(Locale.Tr("Quit"),null,delegate{ExitFromTray();});
@@ -256,10 +261,10 @@ namespace FlowMerge {
                 if(monitor && SessionOpen()){done=true;win.Close();return;}
                 if((DateTime.UtcNow-lastData).TotalSeconds>(busy?60:8)){
                     Text("Hint").Text=Locale.Tr("The engine is not responding. Check the network and WireGuard.");
-                    Text("Hint").Foreground=Red;
-                    View<Border>("StatusBadge").Background=RedTint;
+                    Text("Hint").Foreground=Fault;
+                    View<Border>("StatusBadge").Background=FaultTint;
                     Text("Status").Text=Locale.Tr("No data");
-                    View<System.Windows.Shapes.Ellipse>("Led").Fill=Red;
+                    View<System.Windows.Shapes.Ellipse>("Led").Fill=Fault;
                     if(tray!=null)tray.Text=Locale.Tr("FlowMerge • No data");
                     if(busy && (DateTime.UtcNow-lastData).TotalSeconds>90)
                         Disconnected(Locale.Tr("The engine is not responding. Restart FlowMerge and check WireGuard."));
@@ -282,10 +287,10 @@ namespace FlowMerge {
             lost=true;
             closing=false;
             Busy(true,message);
-            Text("Hint").Foreground=Red;
-            View<Border>("StatusBadge").Background=RedTint;
+            Text("Hint").Foreground=Fault;
+            View<Border>("StatusBadge").Background=FaultTint;
             Text("Status").Text=Locale.Tr("No data");
-            View<System.Windows.Shapes.Ellipse>("Led").Fill=Red;
+            View<System.Windows.Shapes.Ellipse>("Led").Fill=Fault;
             if(tray!=null)tray.Text=Locale.Tr("FlowMerge • No data");
             Restore();
         }
@@ -358,15 +363,38 @@ namespace FlowMerge {
             catch(Exception ex){MessageBox.Show(win,ex.Message,Locale.Tr("Import"),MessageBoxButton.OK,MessageBoxImage.Warning);}
             finally {if(bytes!=null)Array.Clear(bytes,0,bytes.Length);}
         }
+        sealed class TrayRenderer:Forms.ToolStripProfessionalRenderer {
+            protected override void OnRenderMenuItemBackground(Forms.ToolStripItemRenderEventArgs e){
+                using(var fill=new Drawing.SolidBrush(e.Item.Selected?Drawing.Color.FromArgb(54,54,54):Drawing.Color.FromArgb(22,22,22)))
+                    e.Graphics.FillRectangle(fill,0,0,e.Item.Width,e.Item.Height);
+            }
+            protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e){
+                e.TextColor=Drawing.Color.WhiteSmoke;
+                base.OnRenderItemText(e);
+            }
+            protected override void OnRenderToolStripBorder(Forms.ToolStripRenderEventArgs e){
+                var size=e.ToolStrip.Size;
+                using(var pen=new Drawing.Pen(Drawing.Color.FromArgb(59,59,59)))
+                    e.Graphics.DrawRectangle(pen,0,0,size.Width-1,size.Height-1);
+            }
+        }
         void Help(){
-            MessageBox.Show(win,
-                Locale.Tr("FlowMerge distributes new connections across independent networks. Parallel downloads can use multiple links. Each TCP connection stays on one adapter.\n\n")+
-                Locale.Tr("When only one link is available and traffic is low, balancing pauses. It resumes once a second link is stable.\n\n")+
-                Locale.Tr("Game mode steers new downloads away from an adapter carrying a game or a call when another link is available.\n\n")+
-                Locale.Tr("WireGuard pauses balancing and routes IPv4 and IPv6 through one VPN. Traffic may go directly during a switch or before confirmation. If the server is unreachable, disconnect the VPN to restore normal access.\n\n")+
-                Locale.Tr("The graph includes traffic from all apps on your physical adapters. Hover to inspect a sample. Minimize to keep the network running. Use Quit in the tray menu to exit.\n\n")+
-                "FlowMerge "+ReleaseInfo.Version+Locale.Tr("  •  Based on net-merge 0.4.7 (MIT)."),
-                Locale.Tr("How FlowMerge works"),MessageBoxButton.OK,MessageBoxImage.Information);
+            Text("GuideMerge").Text=(Locale.Tr("FlowMerge distributes new connections across independent networks. Parallel downloads can use multiple links. Each TCP connection stays on one adapter.\n\n")+
+                Locale.Tr("When only one link is available and traffic is low, balancing pauses. It resumes once a second link is stable.\n\n")).TrimEnd();
+            Text("GuideGame").Text=Locale.Tr("Game mode steers new downloads away from an adapter carrying a game or a call when another link is available.\n\n").TrimEnd();
+            Text("GuideVPN").Text=Locale.Tr("WireGuard pauses balancing and routes IPv4 and IPv6 through one VPN. Traffic may go directly during a switch or before confirmation. If the server is unreachable, disconnect the VPN to restore normal access.\n\n").TrimEnd();
+            Text("GuideTraffic").Text=Locale.Tr("The graph includes traffic from all apps on your physical adapters. Hover to inspect a sample. Minimize to keep the network running. Use Quit in the tray menu to exit.\n\n").TrimEnd();
+            Text("GuideCredit").Text="FlowMerge "+ReleaseInfo.Version+Locale.Tr("  •  Based on net-merge 0.4.7 (MIT).");
+            View<StackPanel>("OptionsPage").Visibility=Visibility.Collapsed;
+            var guide=View<Grid>("GuidePage");
+            guide.Visibility=Visibility.Visible;
+            Enter(guide,0);
+            Btn("GoBack").Focus();
+        }
+        void BackToOptions(){
+            View<Grid>("GuidePage").Visibility=Visibility.Collapsed;
+            View<StackPanel>("OptionsPage").Visibility=Visibility.Visible;
+            Btn("Help").Focus();
         }
     }
 }

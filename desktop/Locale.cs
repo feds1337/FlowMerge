@@ -108,10 +108,14 @@ namespace FlowMerge {
 #endif
         }
         void SelectRange(int seconds){
+            int before=plot.Interval;
             plot.Interval=seconds;
+            var rail=Offset(View<Border>("RangeSelection"));
+            Transition(rail,TranslateTransform.XProperty,seconds==15?0:seconds==30?47:94,250);
+            if(before!=seconds)Transition(plot,UIElement.OpacityProperty,1,300,.48);
             foreach(int i in new[]{15,30,60}){
                 var b=Btn("Range"+i);
-                b.Background=i==seconds?BrushOf("#303846"):Brushes.Transparent;
+                b.Background=Brushes.Transparent;
                 b.Foreground=i==seconds?Primary:Soft;
             }
         }

@@ -13,28 +13,35 @@ function New-FlowFrame([int]$Size) {
     $tile.AddArc(138, 138, 114, 114, 0, 90)
     $tile.AddArc(4, 138, 114, 114, 90, 90)
     $tile.CloseFigure()
-    $navy = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(20, 35, 55))
-    $draw.FillPath($navy, $tile)
+    $small = $Size -le 24
+    $face = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(32, 32, 32))
+    $edgeWidth = if ($small) { 6 } else { 3 }
+    $edge = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(74, 74, 74), $edgeWidth)
+    $draw.FillPath($face, $tile)
+    $draw.DrawPath($edge, $tile)
     $tile.Dispose()
-    $navy.Dispose()
+    $face.Dispose()
+    $edge.Dispose()
 
-    $width = if ($Size -le 24) { 33 } else { 29 }
-    $mint = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(80, 227, 176), $width)
-    $iris = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(146, 163, 255), $width)
-    foreach ($pen in $mint, $iris) {
+    # Thicken the branches at notification-area sizes to preserve their separation.
+    $width = if ($small) { 32 } else { 26 }
+    $baseTone = if ($small) { 177 } else { 155 }
+    $primary = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(249, 249, 249), $width)
+    $secondary = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb($baseTone, $baseTone, $baseTone), $width)
+    foreach ($pen in $primary, $secondary) {
         $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
         $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
         $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
     }
-    $draw.DrawBezier($iris, 48, 191, 102, 191, 93, 128, 146, 128)
-    $draw.DrawBezier($mint, 48, 65, 102, 65, 93, 128, 146, 128)
-    $draw.DrawLine($mint, 146, 128, 204, 128)
-    $draw.DrawLines($mint, [System.Drawing.Point[]]@(
-        [System.Drawing.Point]::new(162, 81),
+    $draw.DrawBezier($secondary, 47, 192, 99, 192, 91, 128, 141, 128)
+    $draw.DrawBezier($primary, 47, 64, 99, 64, 91, 128, 141, 128)
+    $draw.DrawLine($primary, 141, 128, 205, 128)
+    $draw.DrawLines($primary, [System.Drawing.Point[]]@(
+        [System.Drawing.Point]::new(161, 80),
         [System.Drawing.Point]::new(209, 128),
-        [System.Drawing.Point]::new(162, 175)))
-    $iris.Dispose()
-    $mint.Dispose()
+        [System.Drawing.Point]::new(161, 176)))
+    $secondary.Dispose()
+    $primary.Dispose()
     $draw.Dispose()
 
     $bitmap = [System.Drawing.Bitmap]::new($Size, $Size)

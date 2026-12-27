@@ -45,6 +45,25 @@ namespace FlowMerge {
                 throw new Exception("Unclipped window");
             ShowSettings(true);
             Capture(view,"settings");
+            if(glass || !animate)throw new Exception("Appearance defaults");
+            Toggle("GlassToggle").IsChecked=true;
+            Toggle("GlassToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Toggle("GlassToggle").IsChecked=false;
+            Toggle("GlassToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(glass || View<System.Windows.Controls.Border>("OpaqueBase").Opacity!=1)throw new Exception("Solid background");
+            Toggle("GlassToggle").IsChecked=true;
+            Toggle("GlassToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(!glass || View<System.Windows.Controls.Border>("OpaqueBase").Opacity!=0)throw new Exception("Glass background");
+            Toggle("MotionToggle").IsChecked=false;
+            Toggle("MotionToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(animate || plot.Animate)throw new Exception("Reduce motion");
+            Toggle("MotionToggle").IsChecked=true;
+            Toggle("MotionToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if(!animate)throw new Exception("Enable motion");
+            var knob=Toggle("GlassToggle").Template.FindName("dot",Toggle("GlassToggle")) as FrameworkElement;
+            if(knob==null || ((TranslateTransform)knob.RenderTransform).X!=19)throw new Exception("Switch thumb");
+            Toggle("GlassToggle").IsChecked=false;
+            Toggle("GlassToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             if(!SettingsOpen || On("LoginToggle") || Toggle("TrayToggle").IsEnabled || On("CloseToggle"))throw new Exception("Settings defaults");
             Toggle("DailyToggle").IsChecked=false;
             Toggle("DailyToggle").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -67,11 +86,11 @@ namespace FlowMerge {
             SelectRange(15);
             if(plot.Interval!=15)throw new Exception("Range selector");
             SelectRange(60);
-            View<System.Windows.Controls.Grid>("UpdateOverlay").Visibility=Visibility.Visible;
+            Overlay(false,true);
             ShowUpdate("You’re up to date","You have the latest stable release from GitHub.","Check again",true,false);
             Capture(view,"updates");
             if(Notes("## New **features**")!="New features")throw new Exception("Release notes");
-            ShowUpdate("Version 1.3.0   ·   Signature verified","Improved adapter detection and routing.","Download and install",true,false);
+            ShowUpdate("Version 1.5.0   ·   Signature verified","Improved adapter detection and routing.","Download and install",true,false);
             Capture(view,"available");
             CloseUpdatePanel();
             Locale.Russian=true;ApplyLanguage();
@@ -86,6 +105,10 @@ namespace FlowMerge {
             Btn("Privacy").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             ShowSettings(true);
             Capture(view,"settings-ru");
+            Help();
+            if(String.IsNullOrWhiteSpace(Text("GuideMerge").Text))throw new Exception("Help");
+            Capture(view,"help-ru");
+            BackToOptions();
             if(!On("HideToggle") || !On("DailyToggle") || !On("NotifyToggle"))throw new Exception("Settings synchronization");
             ShowSettings(false);
             Locale.Russian=false;ApplyLanguage();
@@ -125,6 +148,18 @@ namespace FlowMerge {
             foreach(int x in new[]{0,bmp.PixelWidth-1})foreach(int y in new[]{0,bmp.PixelHeight-1}){
                 bmp.CopyPixels(new Int32Rect(x,y,1,1),pixels,4,0);
                 if(pixels[3]!=0)throw new Exception("Opaque corner on "+name);
+            }
+            bmp.CopyPixels(new Int32Rect(1040,728,1,1),pixels,4,0);
+            if(pixels[3]<175)throw new Exception("Blank panel on "+name);
+            // Samples from actual adapters may contain glyphs outside our control.
+            if(name!="monitor"){
+                int stride=bmp.PixelWidth*4;
+                var data=new byte[stride*bmp.PixelHeight];
+                bmp.CopyPixels(data,stride,0);
+                for(int j=0;j<data.Length;j+=4){
+                    if(data[j]!=data[j+1] || data[j+1]!=data[j+2])
+                        throw new Exception("Non-neutral pixel on "+name);
+                }
             }
             var file=new PngBitmapEncoder();
             file.Frames.Add(BitmapFrame.Create(bmp));

@@ -100,11 +100,12 @@ namespace FlowMerge {
         }
         CheckBox Toggle(string id){return View<CheckBox>(id);}
         bool On(string id){return Toggle(id).IsChecked==true;}
-        bool SettingsOpen {get{return View<Grid>("SettingsOverlay").Visibility==Visibility.Visible;}}
+        bool SettingsOpen {get{return sheetOpen;}}
         void ShowSettings(bool show){
-            if(show && View<Grid>("UpdateOverlay").Visibility==Visibility.Visible)CloseUpdatePanel();
-            View<Grid>("SettingsOverlay").Visibility=show?Visibility.Visible:Visibility.Collapsed;
+            if(show && updateOpen)CloseUpdatePanel();
+            Overlay(true,show);
             if(show){
+                if(View<Grid>("GuidePage").Visibility==Visibility.Visible)BackToOptions();
 #if !PREVIEW
                 try{Toggle("LoginToggle").IsChecked=SameEntry(LoginValue());}
                 catch{Toggle("LoginToggle").IsEnabled=false;}
@@ -125,6 +126,7 @@ namespace FlowMerge {
         }
         void ConfigureSettings(){
             Btn("Settings").Click+=delegate{ShowSettings(true);};
+            Btn("GoBack").Click+=delegate{BackToOptions();};
             Btn("DoneSettings").Click+=delegate{ShowSettings(false);};
             Btn("DismissSettings").Click+=delegate{ShowSettings(false);};
             minimizeOnClose=Option("CloseToTray",false);
@@ -160,7 +162,11 @@ namespace FlowMerge {
             win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Key==Key.OemComma && Keyboard.Modifiers==ModifierKeys.Control){
                     ShowSettings(!SettingsOpen);e.Handled=true;
-                }else if(e.Key==Key.Escape && SettingsOpen){ShowSettings(false);e.Handled=true;}
+                }else if(e.Key==Key.Escape && SettingsOpen){
+                    if(View<Grid>("GuidePage").Visibility==Visibility.Visible)BackToOptions();
+                    else ShowSettings(false);
+                    e.Handled=true;
+                }
             };
             settingsReady=true;
             RefreshSettings();

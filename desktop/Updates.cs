@@ -82,14 +82,14 @@ namespace FlowMerge {
                 RefreshSettings();
             };
             Btn("Updates").Click+=delegate{
-                View<Grid>("UpdateOverlay").Visibility=Visibility.Visible;
+                Overlay(false,true);
                 Btn("DismissUpdate").Focus();
                 if(!pendingUpdate && available==null && !checkingUpdate && !installingUpdate)
                     UpdateRequest(false,false);
             };
             Btn("DismissUpdate").Click+=delegate{CloseUpdatePanel();};
             win.PreviewKeyDown+=delegate(object sender,KeyEventArgs args){
-                if(args.Key==Key.Escape && View<Grid>("UpdateOverlay").IsVisible){
+                if(args.Key==Key.Escape && updateOpen){
                     args.Handled=true;
                     CloseUpdatePanel();
                 }
@@ -100,7 +100,7 @@ namespace FlowMerge {
             };
         }
         void CloseUpdatePanel(){
-            View<Grid>("UpdateOverlay").Visibility=Visibility.Collapsed;
+            Overlay(false,false);
             Btn("Updates").Focus();
         }
         void StartAutoUpdates(string folder){
@@ -127,7 +127,7 @@ namespace FlowMerge {
         }
         void ShowUpdate(string title,string description,string button,bool active,bool error){
             Text("UpdateState").Text=title;
-            Text("UpdateState").Foreground=error?Amber:Mint;
+            Text("UpdateState").Foreground=error?Caution:Ink;
             Text("UpdateNotes").Text=description;
             Btn("UpdateAction").Content=button;
             Btn("UpdateAction").IsEnabled=active;

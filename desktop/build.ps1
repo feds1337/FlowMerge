@@ -66,7 +66,7 @@ namespace FlowMerge { internal static class ReleaseInfo { public const string Ve
     }
     if($Preview){$opts+=@('/define:PREVIEW','/target:exe','/out:dist\Preview.exe')}
     else{$opts+=@('/target:winexe','/win32manifest:desktop\FlowMerge.manifest','/out:dist\FlowMerge.exe')}
-    & "$net\csc.exe" @opts desktop\App.cs desktop\Settings.cs desktop\Locale.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
+    & "$net\csc.exe" @opts desktop\App.cs desktop\Motion.cs desktop\Settings.cs desktop\Locale.cs desktop\Updates.cs desktop\Status.cs desktop\SpeedPlot.cs desktop\Preview.cs dist\Version.cs
     if($LASTEXITCODE){throw 'Panel build failed'}
     if($CertificateThumbprint -and !$Preview){& .\scripts\sign-windows.ps1 @signing -Artifact 'FlowMerge.exe'}
     if($Preview){
