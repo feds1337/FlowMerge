@@ -55,11 +55,11 @@ var (
 	repository   = regexp.MustCompile("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/FlowMerge$")
 	stable       = regexp.MustCompile("^(0|[1-9][0-9]{0,8})([.](0|[1-9][0-9]{0,8})){2}$")
 	digest       = regexp.MustCompile("^[a-f0-9]{64}$")
-	badMetadata  = errors.New("GitHub вернул некорректные данные выпуска FlowMerge.")
-	badSignature = errors.New("Не удалось подтвердить подпись обновления FlowMerge.")
-	badManifest  = errors.New("Манифест обновления не соответствует выпуску FlowMerge.")
-	badBinary    = errors.New("Размер или контрольная сумма файла не совпадают с подписанным манифестом.")
-	badRedirect  = errors.New("Небезопасное перенаправление при проверке обновлений.")
+	badMetadata  = errors.New("GitHub returned invalid release data for FlowMerge.")
+	badSignature = errors.New("Could not verify the signature of this FlowMerge update.")
+	badManifest  = errors.New("The update manifest does not match the FlowMerge release.")
+	badBinary    = errors.New("The file size or checksum differs from the signed manifest.")
+	badRedirect  = errors.New("Unsafe redirect during update check.")
 )
 
 func parseVersion(v string) ([3]int, bool) {
@@ -112,18 +112,18 @@ func (s service) open(ctx context.Context, url string, limit int64) (io.ReadClos
 			return nil, badRedirect
 		}
 		// Redirect targets can contain temporary CDN credentials.
-		return nil, errors.New("Не удалось подключиться к GitHub. Проверьте интернет и повторите попытку.")
+		return nil, errors.New("Could not reach GitHub. Check your connection and try again.")
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
 		if res.StatusCode == http.StatusNotFound {
-			return nil, errors.New("Выпуск или файл обновления пока недоступен на GitHub.")
+			return nil, errors.New("The release or file is currently unavailable on GitHub.")
 		}
-		return nil, fmt.Errorf("GitHub не выдал обновление (HTTP %d).", res.StatusCode)
+		return nil, fmt.Errorf("GitHub returned HTTP %d for the update.", res.StatusCode)
 	}
 	if res.ContentLength > limit {
 		res.Body.Close()
-		return nil, errors.New("Размер файла обновления превышает допустимый предел.")
+		return nil, errors.New("The update exceeds the download limit.")
 	}
 	return res.Body, nil
 }
@@ -136,7 +136,7 @@ func (s service) read(ctx context.Context, url string, limit int64) ([]byte, err
 	defer stream.Close()
 	data, err := io.ReadAll(io.LimitReader(stream, limit+1))
 	if err != nil || int64(len(data)) > limit || len(data) == 0 {
-		return nil, errors.New("Не удалось прочитать сведения об обновлении.")
+		return nil, errors.New("Could not read the release details.")
 	}
 	return data, nil
 }
@@ -172,7 +172,7 @@ func pinned(repo, current, publicKey string) (publisher, error) {
 	pub, err := base64.StdEncoding.Strict().DecodeString(publicKey)
 	installed, ok := parseVersion(current)
 	if !ok || err != nil || len(pub) != ed25519.PublicKeySize || !repository.MatchString(repo) {
-		return publisher{}, errors.New("У этой сборки неверно настроен источник обновлений.")
+		return publisher{}, errors.New("The update channel for this build is misconfigured.")
 	}
 	return publisher{repo: repo, key: pub, installed: installed}, nil
 }
@@ -347,7 +347,7 @@ func (s service) download(ctx context.Context, r Release, destDir string) (strin
 		return "", badManifest
 	}
 	if !filepath.IsAbs(destDir) {
-		return "", errors.New("Нужен полный путь к папке обновлений.")
+		return "", errors.New("Use an absolute path for the update directory.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
@@ -357,15 +357,15 @@ func (s service) download(ctx context.Context, r Release, destDir string) (strin
 	}
 	defer body.Close()
 	if err = os.MkdirAll(destDir, 0700); err != nil {
-		return "", fmt.Errorf("Не удалось создать папку обновлений: %w", err)
+		return "", fmt.Errorf("Could not create the update directory: %w", err)
 	}
 	info, err := os.Lstat(destDir)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return "", errors.New("Недопустимая папка обновлений.")
+		return "", errors.New("Invalid update directory.")
 	}
 	root, err := os.OpenRoot(destDir)
 	if err != nil {
-		return "", fmt.Errorf("Не удалось открыть папку обновлений: %w", err)
+		return "", fmt.Errorf("Could not open the update directory: %w", err)
 	}
 	defer root.Close()
 	name := "FlowMerge-" + m.Version + "-" + rand.Text()
@@ -373,7 +373,7 @@ func (s service) download(ctx context.Context, r Release, destDir string) (strin
 	final := name + ".exe"
 	out, err := root.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
 	if err != nil {
-		return "", fmt.Errorf("Не удалось создать временный файл: %w", err)
+		return "", fmt.Errorf("Could not create a temporary file: %w", err)
 	}
 	defer root.Remove(part)
 	hash := sha256.New()
@@ -382,14 +382,14 @@ func (s service) download(ctx context.Context, r Release, destDir string) (strin
 		copyErr = out.Sync()
 	}
 	if closeErr := out.Close(); copyErr != nil || closeErr != nil || ctx.Err() != nil {
-		return "", errors.New("Загрузка обновления прервалась. Попробуйте ещё раз.")
+		return "", errors.New("The update download was interrupted. Try again.")
 	}
 	if size != m.Size || hex.EncodeToString(hash.Sum(nil)) != m.SHA256 {
 		return "", badBinary
 	}
 	// Link is atomic and cannot overwrite an existing file (unlike Rename).
 	if err = root.Link(part, final); err != nil {
-		return "", fmt.Errorf("Не удалось сохранить обновление: %w", err)
+		return "", fmt.Errorf("Could not save the update: %w", err)
 	}
 	return filepath.Join(destDir, final), nil
 }
