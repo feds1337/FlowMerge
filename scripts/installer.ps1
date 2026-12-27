@@ -27,38 +27,40 @@ try {
         $bmp = [Drawing.Bitmap]::new($Width,$Height,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
         $g = [Drawing.Graphics]::FromImage($bmp)
         $ico = [Drawing.Icon]::new((Resolve-Path desktop\FlowMerge.ico).Path,256,256)
-        $font = [Drawing.Font]::new('Segoe UI',48,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
+        $icon = $ico.ToBitmap()
+        $font = [Drawing.Font]::new('Segoe UI Semibold',54,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
+        $format = [Drawing.StringFormat]::new()
         try {
+            # Keep a light background underneath the native dark text on WiX maintenance pages.
             $g.Clear([Drawing.Color]::White)
-            $g.SmoothingMode = 'AntiAlias'
+            $g.TextRenderingHint = 'AntiAliasGridFit'
             $g.InterpolationMode = 'HighQualityBicubic'
+            $g.PixelOffsetMode = 'HighQuality'
+            $format.LineAlignment = 'Center'
             if ($DarkWidth) {
                 $rect = [Drawing.Rectangle]::new(0,0,$DarkWidth,$Height)
                 $g.SetClip($rect)
-                $bg = [Drawing.Drawing2D.LinearGradientBrush]::new($rect,[Drawing.Color]::FromArgb(15,20,32),[Drawing.Color]::FromArgb(28,40,53),32)
-                $g.FillRectangle($bg,$rect)
-                $bg.Dispose()
-                foreach ($n in 0..38) {
-                    $wide = $DarkWidth -eq $Width
-                    $left = if ($wide) {430} else {-230}
-                    $top = if ($wide) {-50} else {190}
-                    $pen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(120,100,227,191),1.4)
-                    $g.DrawBezier($pen,$left,($top+236+$n),($left+265),($top+130-$n*4),($left+339),($top+220+$n*3),($left+766),($top+63-$n))
-                    $pen.Color = [Drawing.Color]::FromArgb(114,150,136,255)
-                    $g.DrawBezier($pen,$left,($top+231-$n),($left+299),($top+247-$n*4),($left+360),($top+20+$n*4),($left+795),($top+179-$n))
-                    $pen.Dispose()
-                }
-                if ($wide) {
-                    $g.DrawIcon($ico,[Drawing.Rectangle]::new(61,51,120,120))
-                    $g.DrawString('FlowMerge',$font,[Drawing.Brushes]::White,204,79)
+                $panel = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(14,14,14))
+                try { $g.FillRectangle($panel,$rect) } finally { $panel.Dispose() }
+                if ($DarkWidth -eq $Width) {
+                    $g.DrawImage($icon,[Drawing.Rectangle]::new(60,57,116,116))
+                    $title = [Drawing.RectangleF]::new(197,0,($Width-220),$Height)
+                    $g.DrawString('FlowMerge',$font,[Drawing.Brushes]::White,$title,$format)
                 } else {
-                    $g.DrawIcon($ico,[Drawing.Rectangle]::new(68,103,180,180))
+                    $g.DrawImage($icon,[Drawing.Rectangle]::new(82,117,160,160))
                 }
             } else {
-                $g.DrawIcon($ico,[Drawing.Rectangle]::new(890,22,72,72))
+                $g.DrawImage($icon,[Drawing.Rectangle]::new(890,22,72,72))
             }
             $bmp.Save("$setup\$Name.bmp",[Drawing.Imaging.ImageFormat]::Bmp)
-        } finally { $font.Dispose(); $ico.Dispose(); $g.Dispose(); $bmp.Dispose() }
+        } finally {
+            $format.Dispose()
+            $font.Dispose()
+            $icon.Dispose()
+            $ico.Dispose()
+            $g.Dispose()
+            $bmp.Dispose()
+        }
     }
     New-WizardArt header 1110 231 1110
     New-WizardArt side 986 624 325
